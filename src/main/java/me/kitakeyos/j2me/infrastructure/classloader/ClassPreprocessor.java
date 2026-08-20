@@ -69,9 +69,10 @@ public class ClassPreprocessor {
 			ClassReader cr = new ClassReader(originalBytes);
 			ClassWriter cw = new ClassWriter(0);
 			me.kitakeyos.j2me.infrastructure.bytecode.ModificationTracker tracker = new me.kitakeyos.j2me.infrastructure.bytecode.ModificationTracker();
-			// Chain: reader → HookClassVisitor → InstrumentationClassVisitor → PaintThrottleClassVisitor → writer
+			// Chain: reader → HookClassVisitor → MicroEmuPreprocessorVisitor → InstrumentationClassVisitor → PaintThrottleClassVisitor → writer
 			ClassVisitor cv = new PaintThrottleClassVisitor(cw, tracker);
 			cv = new InstrumentationClassVisitor(cv, instanceId, tracker);
+			cv = new me.kitakeyos.j2me.infrastructure.bytecode.MicroEmuPreprocessorVisitor(cv, tracker);
 
 			// Hooks run first so the preserved original body still passes through
 			// the instrumentation below it (Thread.sleep, Socket, ...).

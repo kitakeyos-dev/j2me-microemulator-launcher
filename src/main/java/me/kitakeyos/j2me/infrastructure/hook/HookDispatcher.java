@@ -66,6 +66,33 @@ public final class HookDispatcher {
         RESOLVER.release(instanceId);
     }
 
+    private static final ThreadLocal<ClassLoader> ACTIVE_CLASS_LOADER = new ThreadLocal<>();
+    private static volatile ClassLoader lastMidletClassLoader;
+
+    /**
+     * Registers the active MIDletClassLoader when created by MicroEmulator.
+     */
+    public static void registerMidletClassLoader(ClassLoader cl) {
+        lastMidletClassLoader = cl;
+        logger.info("Registered active MIDletClassLoader: " + cl);
+    }
+
+    /**
+     * Returns the ClassLoader of the currently executing hook target,
+     * allowing hook classes to dynamically resolve game classes.
+     */
+    public static ClassLoader getActiveClassLoader() {
+        ClassLoader cl = ACTIVE_CLASS_LOADER.get();
+        if (cl != null) {
+            return cl;
+        }
+        ClassLoader contextCl = Thread.currentThread().getContextClassLoader();
+        if (contextCl != null && contextCl != HookDispatcher.class.getClassLoader()) {
+            return contextCl;
+        }
+        return lastMidletClassLoader;
+    }
+
     /**
      * Entry point called by every rewritten method.
      *
@@ -81,20 +108,51 @@ public final class HookDispatcher {
     public static Object dispatch(int instanceId, String owner, String name, String descriptor,
             Object target, Object[] arguments) throws Throwable {
 
-        MethodSignature signature = MethodSignature.of(owner, name, descriptor);
-        HookInvocation invocation = new ReflectiveHookInvocation(instanceId, signature, target, arguments, RESOLVER);
-
-        MethodInterceptor interceptor = lookup.find(instanceId, signature);
-        if (interceptor == null) {
-            // Unregistered after the class was loaded — behave exactly like the original.
-            return invocation.proceed();
+        ClassLoader previousCl = ACTIVE_CLASS_LOADER.get();
+        ClassLoader currentCl = null;
+        if (target != null) {
+            currentCl = target.getClass().getClassLoader();
+        }
+        if (currentCl == null && arguments != null) {
+            for (Object arg : arguments) {
+                if (arg != null) {
+                    ClassLoader cl = arg.getClass().getClassLoader();
+                    if (cl != null && cl != HookDispatcher.class.getClassLoader()) {
+                        currentCl = cl;
+                        break;
+                    }
+                }
+            }
+        }
+        if (currentCl == null) {
+            currentCl = lastMidletClassLoader;
+        }
+        if (currentCl != null) {
+            ACTIVE_CLASS_LOADER.set(currentCl);
         }
 
         try {
-            return interceptor.intercept(invocation);
-        } catch (Throwable t) {
-            logger.log(Level.WARNING, "Hook " + signature + " (instance #" + instanceId + ") threw", t);
-            throw t;
+            MethodSignature signature = MethodSignature.of(owner, name, descriptor);
+            HookInvocation invocation = new ReflectiveHookInvocation(instanceId, signature, target, arguments, RESOLVER);
+
+            MethodInterceptor interceptor = lookup.find(instanceId, signature);
+            if (interceptor == null) {
+                // Unregistered after the class was loaded — behave exactly like the original.
+                return invocation.proceed();
+            }
+
+            try {
+                return interceptor.intercept(invocation);
+            } catch (Throwable t) {
+                logger.log(Level.WARNING, "Hook " + signature + " (instance #" + instanceId + ") threw", t);
+                throw t;
+            }
+        } finally {
+            if (previousCl != null) {
+                ACTIVE_CLASS_LOADER.set(previousCl);
+            } else {
+                ACTIVE_CLASS_LOADER.remove();
+            }
         }
     }
 

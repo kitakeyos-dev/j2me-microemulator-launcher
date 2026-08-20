@@ -54,6 +54,7 @@ J2ME apps make system calls that need to be intercepted:
 |----------|---------|----------|
 | [NETWORK.md](NETWORK.md) | Network monitoring, redirection, proxy system | Using/extending network features |
 | [INJECTION.md](INJECTION.md) | Java injection API and guides | Runtime class injection |
+| [HOOKING.md](HOOKING.md) | Runtime method hooking with @Hook / @Apply | Intercepting and replacing MIDlet methods |
 
 ### Technical Deep-Dives
 

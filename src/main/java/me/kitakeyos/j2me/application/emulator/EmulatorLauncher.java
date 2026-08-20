@@ -89,8 +89,9 @@ public class EmulatorLauncher {
             logger.info(String.format("Instance #%d started in %d ms", instance.getInstanceId(), instanceDuration));
 
         } catch (Exception e) {
+            e.printStackTrace();
             instance.setState(InstanceState.STOPPED);
-            throw new Exception("Failed to start instance #" + instance.getInstanceId() + ": " + e.getMessage());
+            throw new Exception("Failed to start instance #" + instance.getInstanceId() + ": " + (e.getMessage() != null ? e.getMessage() : e.getClass().getName()), e);
         } finally {
             if (onComplete != null) {
                 SwingUtilities.invokeLater(onComplete);

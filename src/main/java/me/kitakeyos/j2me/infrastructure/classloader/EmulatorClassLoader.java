@@ -118,11 +118,17 @@ public class EmulatorClassLoader extends URLClassLoader {
         Class<?> loadedClass = findLoadedClass(name);
 
         if (loadedClass == null) {
+            // Standard system / launcher / ASM classes must be loaded by parent classloader
+            if (name.startsWith("java.") || name.startsWith("javax.") ||
+                name.startsWith("me.kitakeyos.") || name.startsWith("org.objectweb.asm.")) {
+                return super.loadClass(name, resolve);
+            }
+
             try {
-                // Try to load from MIDlet JAR first (reverse delegation)
+                // Try to load from microemulator JAR first
                 loadedClass = findClass(name);
             } catch (ClassNotFoundException e) {
-                // Not found in MIDlet JAR, delegate to parent
+                // Not found, delegate to parent
                 loadedClass = super.loadClass(name, false);
             }
         }

@@ -59,7 +59,7 @@ public final class HookJarLoader implements HookProvider {
         currentCopy.deleteOnExit();
         Files.copy(jarFile.toPath(), currentCopy.toPath(), StandardCopyOption.REPLACE_EXISTING);
 
-        currentLoader = new URLClassLoader(new URL[] { currentCopy.toURI().toURL() },
+        currentLoader = new DynamicHookClassLoader(new URL[] { currentCopy.toURI().toURL() },
                 getClass().getClassLoader());
 
         List<String> registered = new ArrayList<>();
@@ -112,5 +112,51 @@ public final class HookJarLoader implements HookProvider {
             }
         }
         return classNames;
+    }
+
+    /**
+     * Custom classloader that loads hook classes from JAR and delegates game classes
+     * dynamically to the active MIDletClassLoader.
+     */
+    private static final class DynamicHookClassLoader extends URLClassLoader {
+
+        DynamicHookClassLoader(URL[] urls, ClassLoader parent) {
+            super(urls, parent);
+        }
+
+        @Override
+        protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+            Class<?> c = findLoadedClass(name);
+            if (c != null) {
+                return c;
+            }
+
+            // 1. Standard JVM & launcher classes -> parent first
+            if (name.startsWith("java.") || name.startsWith("javax.") ||
+                name.startsWith("me.kitakeyos.") || name.startsWith("org.objectweb.asm.")) {
+                return super.loadClass(name, resolve);
+            }
+
+            // 2. Classes in the hook JAR -> child first
+            try {
+                c = findClass(name);
+                if (resolve) {
+                    resolveClass(c);
+                }
+                return c;
+            } catch (ClassNotFoundException ignored) {
+            }
+
+            // 3. Dynamic delegation to the active game MIDletClassLoader when executing hook code
+            ClassLoader activeLoader = HookDispatcher.getActiveClassLoader();
+            if (activeLoader != null && activeLoader != this) {
+                try {
+                    return activeLoader.loadClass(name);
+                } catch (ClassNotFoundException ignored) {
+                }
+            }
+
+            return super.loadClass(name, resolve);
+        }
     }
 }
