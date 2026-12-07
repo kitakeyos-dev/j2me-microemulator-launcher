@@ -236,12 +236,13 @@ public class MainApplication extends JFrame {
         appChangeListener = new ApplicationService.ApplicationChangeListener() {
             @Override
             public void onApplicationAdded(J2meApplication app) {
-                instancesPanel.refreshApplicationComboBox();
+                // May fire from the install worker thread
+                SwingUtilities.invokeLater(instancesPanel::refreshApplicationComboBox);
             }
 
             @Override
             public void onApplicationRemoved(J2meApplication app) {
-                instancesPanel.refreshApplicationComboBox();
+                SwingUtilities.invokeLater(instancesPanel::refreshApplicationComboBox);
             }
         };
         applicationService.addApplicationChangeListener(appChangeListener);

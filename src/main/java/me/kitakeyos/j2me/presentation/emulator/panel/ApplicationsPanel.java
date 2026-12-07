@@ -15,15 +15,21 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.border.TitledBorder;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.*;
+import java.awt.datatransfer.DataFlavor;
 import java.io.File;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.Date;
+import java.util.List;
 
 /**
  * Panel for managing installed J2ME applications
  */
 public class ApplicationsPanel extends BaseTabPanel implements ApplicationService.ApplicationChangeListener {
     private JPanel applicationsListPanel;
+    private JButton addButton;
 
     public ApplicationsPanel(MainApplication mainApplication, ApplicationConfig applicationConfig, ApplicationService applicationManager) {
         super(mainApplication, applicationConfig, applicationManager);
@@ -34,7 +40,7 @@ public class ApplicationsPanel extends BaseTabPanel implements ApplicationServic
     protected JComponent createHeader() {
         JPanel panel = new JPanel(new BorderLayout(10, 0));
 
-        JButton addButton = new JButton(Messages.get("apps.addButton"));
+        addButton = new JButton(Messages.get("apps.addButton"));
         addButton.setToolTipText(Messages.get("apps.addButton.tooltip"));
         addButton.addActionListener(e -> addApplication());
         panel.add(addButton, BorderLayout.EAST);
@@ -64,6 +70,26 @@ public class ApplicationsPanel extends BaseTabPanel implements ApplicationServic
     protected void onInitialized() {
         // Load applications after UI is initialized
         refreshApplicationsList();
+
+        // Drag & drop JAR/JAD files anywhere on the tab to install them
+        setTransferHandler(new TransferHandler() {
+            @Override
+            public boolean canImport(TransferSupport support) {
+                return support.isDataFlavorSupported(DataFlavor.javaFileListFlavor);
+            }
+
+            @Override
+            @SuppressWarnings("unchecked")
+            public boolean importData(TransferSupport support) {
+                try {
+                    installFiles((List<File>) support.getTransferable()
+                            .getTransferData(DataFlavor.javaFileListFlavor));
+                    return true;
+                } catch (Exception e) {
+                    return false;
+                }
+            }
+        });
     }
 
     private void refreshApplicationsList() {
@@ -96,8 +122,6 @@ public class ApplicationsPanel extends BaseTabPanel implements ApplicationServic
                 BorderFactory.createLineBorder(Color.LIGHT_GRAY),
                 new EmptyBorder(8, 12, 8, 12)
         ));
-        panel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 80));
-
         // Icon
         JLabel iconLabel = new JLabel();
         if (app.getIcon() != null) {
@@ -132,10 +156,8 @@ public class ApplicationsPanel extends BaseTabPanel implements ApplicationServic
             infoPanel.add(versionLabel);
         }
 
-        JLabel pathLabel = new JLabel(Messages.get("apps.path", app.getFilePath()));
-        pathLabel.setFont(pathLabel.getFont().deriveFont(Font.PLAIN, 10f));
-        pathLabel.setForeground(Color.DARK_GRAY);
-        infoPanel.add(pathLabel);
+        // Internal "<uuid>.jar" path is noise on the card; keep it reachable as a tooltip
+        infoPanel.setToolTipText(Messages.get("apps.path", app.getFilePath()));
 
         SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm");
         JLabel dateLabel = new JLabel(Messages.get("apps.installed", dateFormat.format(new Date(app.getInstalledDate()))));
@@ -157,6 +179,9 @@ public class ApplicationsPanel extends BaseTabPanel implements ApplicationServic
         buttonsPanel.add(removeButton);
 
         panel.add(buttonsPanel, BorderLayout.EAST);
+
+        // Stretch horizontally only; height follows content (a fixed cap clipped the last line)
+        panel.setMaximumSize(new Dimension(Integer.MAX_VALUE, panel.getPreferredSize().height));
 
         return panel;
     }
@@ -186,24 +211,73 @@ public class ApplicationsPanel extends BaseTabPanel implements ApplicationServic
         );
         fileChooser.setFileFilter(filter);
 
+        fileChooser.setMultiSelectionEnabled(true);
+
         int result = fileChooser.showOpenDialog(this);
         if (result == JFileChooser.APPROVE_OPTION) {
-            File selectedFile = fileChooser.getSelectedFile();
-            try {
-                J2meApplication app = applicationManager.addApplication(selectedFile);
-                statusBar.setSuccess(Messages.get("apps.added", app.getName()));
-                ToastNotification.showSuccess(Messages.get("apps.addedShort", app.getName()));
-            } catch (Exception e) {
-                statusBar.setError("Error: " + e.getMessage());
-                MessageDialog.showError(
-                    SwingUtilities.getWindowAncestor(this) instanceof Frame
-                        ? (Frame) SwingUtilities.getWindowAncestor(this)
-                        : null,
-                    Messages.get("common.error"),
-                    Messages.get("apps.addFailed", e.getMessage())
-                );
+            installFiles(Arrays.asList(fileChooser.getSelectedFiles()));
+        }
+    }
+
+    /**
+     * Install files off the EDT: copying + bytecode-transforming a JAR can take seconds.
+     */
+    private void installFiles(List<File> files) {
+        List<File> j2meFiles = new ArrayList<>();
+        for (File f : files) {
+            String n = f.getName().toLowerCase();
+            if (f.isFile() && (n.endsWith(".jar") || n.endsWith(".jad"))) {
+                j2meFiles.add(f);
             }
         }
+        if (j2meFiles.isEmpty()) {
+            return;
+        }
+
+        addButton.setEnabled(false);
+        statusBar.setInfo(Messages.get("apps.installing", j2meFiles.size()));
+
+        new SwingWorker<List<String>, Void>() {
+            private final List<String> added = new ArrayList<>();
+
+            @Override
+            protected List<String> doInBackground() {
+                List<String> errors = new ArrayList<>();
+                for (File f : j2meFiles) {
+                    try {
+                        added.add(applicationManager.addApplication(f).getName());
+                    } catch (Exception e) {
+                        errors.add(f.getName() + ": " + e.getMessage());
+                    }
+                }
+                return errors;
+            }
+
+            @Override
+            protected void done() {
+                addButton.setEnabled(true);
+                List<String> errors;
+                try {
+                    errors = get();
+                } catch (Exception e) {
+                    errors = Collections.singletonList(String.valueOf(e.getMessage()));
+                }
+
+                if (!added.isEmpty()) {
+                    String names = String.join(", ", added);
+                    statusBar.setSuccess(Messages.get("apps.added", names));
+                    ToastNotification.showSuccess(Messages.get("apps.addedShort", names));
+                }
+                if (!errors.isEmpty()) {
+                    statusBar.setError(Messages.get("apps.addFailed", errors.get(0)));
+                    Window window = SwingUtilities.getWindowAncestor(ApplicationsPanel.this);
+                    MessageDialog.showError(
+                            window instanceof Frame ? (Frame) window : null,
+                            Messages.get("common.error"),
+                            Messages.get("apps.addFailed", String.join("\n", errors)));
+                }
+            }
+        }.execute();
     }
 
     private void removeApplication(J2meApplication app) {
@@ -236,12 +310,13 @@ public class ApplicationsPanel extends BaseTabPanel implements ApplicationServic
 
     @Override
     public void onApplicationAdded(J2meApplication app) {
-        refreshApplicationsList();
+        // May fire from the install worker thread
+        SwingUtilities.invokeLater(this::refreshApplicationsList);
     }
 
     @Override
     public void onApplicationRemoved(J2meApplication app) {
-        refreshApplicationsList();
+        SwingUtilities.invokeLater(this::refreshApplicationsList);
     }
 
     public ApplicationService getApplicationManager() {

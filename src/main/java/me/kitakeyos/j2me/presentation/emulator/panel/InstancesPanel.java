@@ -643,7 +643,7 @@ public class InstancesPanel extends BaseTabPanel implements InstanceTabControlle
             boolean disableGraphics = graphicsItem.isSelected();
             GraphicsOptimizationService.getInstance().setGraphicsEnabled(emulatorInstance, !disableGraphics);
 
-            String status = disableGraphics ? "DISABLED" : "ENABLED";
+            String status = Messages.get(disableGraphics ? "common.disabled" : "common.enabled");
             showToast(Messages.get("inst.graphics.status", status, emulatorInstance.getInstanceId()),
                     ToastNotification.ToastType.INFO);
         });
@@ -659,7 +659,7 @@ public class InstancesPanel extends BaseTabPanel implements InstanceTabControlle
             } else {
                 ns.disableTapping(emulatorInstance.getInstanceId());
             }
-            String status = packetCaptureItem.isSelected() ? "ON" : "OFF";
+            String status = Messages.get(packetCaptureItem.isSelected() ? "common.on" : "common.off");
             showToast(Messages.get("inst.packetCapture.status", status, emulatorInstance.getInstanceId()),
                     ToastNotification.ToastType.INFO);
         });
@@ -682,14 +682,46 @@ public class InstancesPanel extends BaseTabPanel implements InstanceTabControlle
 
         actionsMenu.addSeparator();
 
-        // Placeholder for future features
         JMenuItem screenshotItem = new JMenuItem(Messages.get("inst.takeScreenshot"));
-        screenshotItem.setEnabled(false); // TODO: Implement
+        screenshotItem.addActionListener(e -> takeScreenshot(emulatorInstance));
         actionsMenu.add(screenshotItem);
 
         menuBar.add(actionsMenu);
 
         return menuBar;
+    }
+
+    /**
+     * Render the instance's device panel to data/screenshots/instance-N-yyyyMMdd-HHmmss.png
+     */
+    private void takeScreenshot(EmulatorInstance instance) {
+        JComponent display = instance.getDevicePanel();
+        if (display == null || display.getWidth() <= 0 || display.getHeight() <= 0) {
+            showErrorMessage(Messages.get("inst.screenshot.failed", Messages.get("common.na")));
+            return;
+        }
+        java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(
+                display.getWidth(), display.getHeight(), java.awt.image.BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = image.createGraphics();
+        try {
+            display.paint(g);
+        } finally {
+            g.dispose();
+        }
+
+        java.io.File dir = new java.io.File(applicationConfig.getDataDirectory(), "screenshots");
+        java.io.File file = new java.io.File(dir, "instance-" + instance.getInstanceId() + "-"
+                + new java.text.SimpleDateFormat("yyyyMMdd-HHmmss").format(new java.util.Date()) + ".png");
+        try {
+            if (!dir.isDirectory() && !dir.mkdirs()) {
+                throw new java.io.IOException("cannot create " + dir);
+            }
+            javax.imageio.ImageIO.write(image, "png", file);
+            showToast(Messages.get("inst.screenshot.saved", file.getPath()), ToastNotification.ToastType.SUCCESS);
+            statusBar.setSuccess(Messages.get("inst.screenshot.saved", file.getAbsolutePath()));
+        } catch (java.io.IOException ex) {
+            showErrorMessage(Messages.get("inst.screenshot.failed", ex.getMessage()));
+        }
     }
 
     /**

@@ -8,7 +8,9 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Service for managing installed J2ME applications.
@@ -22,9 +24,10 @@ public class ApplicationService {
     private final List<ApplicationChangeListener> listeners;
 
     public ApplicationService(ApplicationRepository repository) {
-        this.applications = new ArrayList<>();
+        // COW: apps are installed on a background thread while the UI reads the list
+        this.applications = new CopyOnWriteArrayList<>();
         this.repository = repository;
-        this.listeners = new ArrayList<>();
+        this.listeners = new CopyOnWriteArrayList<>();
 
         loadApplications();
     }
@@ -40,14 +43,14 @@ public class ApplicationService {
         // Read application info via repository
         J2meApplication app = repository.readApplicationInfo(file);
 
-        // Check if already installed (by file name and size)
+        // Check if already installed. The stored path is the cloned "<uuid>.jar", so compare
+        // manifest identity + original file size (fileSize is recorded from the source file).
         String fileName = file.getName();
-        long fileSize = file.length();
         Optional<J2meApplication> existing = applications.stream()
-                .filter(a -> {
-                    File existingFile = new File(a.getFilePath());
-                    return existingFile.getName().equals(fileName) && a.getFileSize() == fileSize;
-                })
+                .filter(a -> a.getFileSize() == app.getFileSize()
+                        && Objects.equals(a.getName(), app.getName())
+                        && Objects.equals(a.getVendor(), app.getVendor())
+                        && Objects.equals(a.getVersion(), app.getVersion()))
                 .findFirst();
 
         if (existing.isPresent()) {

@@ -326,7 +326,7 @@ public class NetworkMonitorDialog extends JDialog implements NetworkChangeListen
         String original = log.getOriginalHost() + ":" + log.getOriginalPort();
         String actual = log.getActualHost() + ":" + log.getActualPort();
         String proxy = log.getProxyInfo() != null ? log.getProxyInfo() : "-";
-        String status = log.isSuccess() ? "OK" : "FAILED";
+        String status = Messages.get(log.isSuccess() ? "net.status.ok" : "net.status.failed");
 
         logsTableModel.addRow(new Object[] {
                 log.getFormattedTimestamp(),
@@ -336,6 +336,13 @@ public class NetworkMonitorDialog extends JDialog implements NetworkChangeListen
                 proxy,
                 status
         });
+        // Mirror the service cap; logsList stays index-aligned with the table rows
+        while (logsTableModel.getRowCount() > NetworkService.MAX_LOG_SIZE) {
+            logsTableModel.removeRow(0);
+            if (!logsList.isEmpty()) {
+                logsList.remove(0);
+            }
+        }
 
         // Scroll to bottom
         SwingUtilities.invokeLater(() -> {
@@ -347,7 +354,7 @@ public class NetworkMonitorDialog extends JDialog implements NetworkChangeListen
     }
 
     private void addRedirectionRuleToTable(RedirectionRule rule) {
-        String instanceStr = rule.getInstanceId() == RedirectionRule.ALL_INSTANCES ? "ALL" : "#" + rule.getInstanceId();
+        String instanceStr = rule.getInstanceId() == RedirectionRule.ALL_INSTANCES ? Messages.get("common.all") : "#" + rule.getInstanceId();
         redirectionTableModel.addRow(new Object[] {
                 rule.isEnabled(),
                 instanceStr,
@@ -359,8 +366,8 @@ public class NetworkMonitorDialog extends JDialog implements NetworkChangeListen
     }
 
     private void addProxyRuleToTable(ProxyRule rule) {
-        String instanceStr = rule.getInstanceId() == ProxyRule.ALL_INSTANCES ? "ALL" : "#" + rule.getInstanceId();
-        String authStr = rule.hasAuthentication() ? "Yes" : "No";
+        String instanceStr = rule.getInstanceId() == ProxyRule.ALL_INSTANCES ? Messages.get("common.all") : "#" + rule.getInstanceId();
+        String authStr = rule.hasAuthentication() ? Messages.get("common.yes") : Messages.get("common.no");
         proxyTableModel.addRow(new Object[] {
                 rule.isEnabled(),
                 instanceStr,
@@ -381,6 +388,9 @@ public class NetworkMonitorDialog extends JDialog implements NetworkChangeListen
                 log.getLength() + " B",
                 log.getAsciiPreview()
         });
+        while (packetLogsTableModel.getRowCount() > NetworkService.MAX_PACKET_LOG_SIZE) {
+            packetLogsTableModel.removeRow(0);
+        }
 
         // Scroll to bottom
         SwingUtilities.invokeLater(() -> {
@@ -575,7 +585,7 @@ public class NetworkMonitorDialog extends JDialog implements NetworkChangeListen
                 networkService.addRedirectionRule(newRule);
 
                 // Update table
-                String instanceStr = instanceId == RedirectionRule.ALL_INSTANCES ? "ALL" : "#" + instanceId;
+                String instanceStr = instanceId == RedirectionRule.ALL_INSTANCES ? Messages.get("common.all") : "#" + instanceId;
                 redirectionTableModel.setValueAt(newRule.isEnabled(), selectedRow, 0);
                 redirectionTableModel.setValueAt(instanceStr, selectedRow, 1);
                 redirectionTableModel.setValueAt(origHost, selectedRow, 2);
@@ -656,8 +666,8 @@ public class NetworkMonitorDialog extends JDialog implements NetworkChangeListen
                 networkService.addProxyRule(newRule);
 
                 // Update table
-                String instanceStr = instanceId == ProxyRule.ALL_INSTANCES ? "ALL" : "#" + instanceId;
-                String authStr = newRule.hasAuthentication() ? "Yes" : "No";
+                String instanceStr = instanceId == ProxyRule.ALL_INSTANCES ? Messages.get("common.all") : "#" + instanceId;
+                String authStr = newRule.hasAuthentication() ? Messages.get("common.yes") : Messages.get("common.no");
                 proxyTableModel.setValueAt(newRule.isEnabled(), selectedRow, 0);
                 proxyTableModel.setValueAt(instanceStr, selectedRow, 1);
                 proxyTableModel.setValueAt(type.name(), selectedRow, 2);
