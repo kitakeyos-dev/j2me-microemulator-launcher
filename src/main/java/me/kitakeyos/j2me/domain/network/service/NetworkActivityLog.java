@@ -3,9 +3,10 @@ package me.kitakeyos.j2me.domain.network.service;
 import me.kitakeyos.j2me.domain.network.model.ConnectionLog;
 import me.kitakeyos.j2me.domain.network.model.PacketLog;
 
-import java.util.Collections;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -17,11 +18,13 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public class NetworkActivityLog {
 
-    private static final int MAX_LOG_SIZE = 1000;
-    private static final int MAX_PACKET_LOG_SIZE = 5000;
+    public static final int MAX_LOG_SIZE = 1000;
+    public static final int MAX_PACKET_LOG_SIZE = 5000;
 
-    private final List<ConnectionLog> connectionLogs = new CopyOnWriteArrayList<>();
-    private final List<PacketLog> packetLogs = new CopyOnWriteArrayList<>();
+    // Bounded FIFOs guarded by their own monitor: O(1) add/trim per packet,
+    // where CopyOnWriteArrayList copied the whole array twice once full.
+    private final Deque<ConnectionLog> connectionLogs = new ArrayDeque<>();
+    private final Deque<PacketLog> packetLogs = new ArrayDeque<>();
 
     private final AtomicLong totalBytesSent = new AtomicLong();
     private final AtomicLong totalBytesReceived = new AtomicLong();
@@ -35,17 +38,24 @@ public class NetworkActivityLog {
     // === Connection logs ===
 
     public void addConnectionLog(ConnectionLog log) {
-        connectionLogs.add(log);
-        trim(connectionLogs, MAX_LOG_SIZE);
+        synchronized (connectionLogs) {
+            connectionLogs.addLast(log);
+            trim(connectionLogs, MAX_LOG_SIZE);
+        }
         events.fireLogAdded(log);
     }
 
+    /** Snapshot copy, safe to iterate while logging continues. */
     public List<ConnectionLog> getConnectionLogs() {
-        return Collections.unmodifiableList(connectionLogs);
+        synchronized (connectionLogs) {
+            return new ArrayList<>(connectionLogs);
+        }
     }
 
     public void clearConnectionLogs() {
-        connectionLogs.clear();
+        synchronized (connectionLogs) {
+            connectionLogs.clear();
+        }
         events.fireLogsCleared();
     }
 
@@ -56,20 +66,27 @@ public class NetworkActivityLog {
      * Callers are responsible for checking that capture is enabled.
      */
     public void addPacketLog(PacketLog log) {
-        packetLogs.add(log);
-        counterFor(log).addAndGet(log.getLength());
-        trim(packetLogs, MAX_PACKET_LOG_SIZE);
+        synchronized (packetLogs) {
+            packetLogs.addLast(log);
+            counterFor(log).addAndGet(log.getLength());
+            trim(packetLogs, MAX_PACKET_LOG_SIZE);
+        }
         events.firePacketLogAdded(log);
     }
 
+    /** Snapshot copy, safe to iterate while logging continues. */
     public List<PacketLog> getPacketLogs() {
-        return Collections.unmodifiableList(packetLogs);
+        synchronized (packetLogs) {
+            return new ArrayList<>(packetLogs);
+        }
     }
 
     public void clearPacketLogs() {
-        packetLogs.clear();
-        totalBytesSent.set(0);
-        totalBytesReceived.set(0);
+        synchronized (packetLogs) {
+            packetLogs.clear();
+            totalBytesSent.set(0);
+            totalBytesReceived.set(0);
+        }
         events.firePacketLogsCleared();
     }
 
@@ -86,23 +103,27 @@ public class NetworkActivityLog {
      * of the totals so the displayed figures stay consistent.
      */
     public void removeInstanceData(int instanceId) {
-        connectionLogs.removeIf(log -> log.getInstanceId() == instanceId);
-
-        for (PacketLog log : packetLogs) {
-            if (log.getInstanceId() == instanceId) {
-                counterFor(log).addAndGet(-log.getLength());
-            }
+        synchronized (connectionLogs) {
+            connectionLogs.removeIf(log -> log.getInstanceId() == instanceId);
         }
-        packetLogs.removeIf(log -> log.getInstanceId() == instanceId);
+
+        synchronized (packetLogs) {
+            for (PacketLog log : packetLogs) {
+                if (log.getInstanceId() == instanceId) {
+                    counterFor(log).addAndGet(-log.getLength());
+                }
+            }
+            packetLogs.removeIf(log -> log.getInstanceId() == instanceId);
+        }
     }
 
     private AtomicLong counterFor(PacketLog log) {
         return log.getDirection() == PacketLog.Direction.OUT ? totalBytesSent : totalBytesReceived;
     }
 
-    private static void trim(List<?> log, int maxSize) {
+    private static void trim(Deque<?> log, int maxSize) {
         while (log.size() > maxSize) {
-            log.remove(0);
+            log.removeFirst();
         }
     }
 }

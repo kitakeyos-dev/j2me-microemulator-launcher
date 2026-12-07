@@ -30,8 +30,9 @@ public class MonitoredOutputStream extends OutputStream {
     @Override
     public void write(int b) throws IOException {
         wrapped.write(b);
-        byte[] data = new byte[]{(byte) b};
-        onDataSent(data, 0, 1);
+        if (NetworkService.getInstance().isTappingEnabled(instanceId)) {
+            onDataSent(new byte[]{(byte) b}, 0, 1);
+        }
     }
 
     @Override
@@ -48,6 +49,9 @@ public class MonitoredOutputStream extends OutputStream {
 
     private void onDataSent(byte[] data, int offset, int length) {
         NetworkService ns = NetworkService.getInstance();
+        if (!ns.isTappingEnabled(instanceId)) {
+            return; // tapping off (default): skip PacketLog allocation + copy
+        }
         logPacket(data, offset, length);
         SocketTap tap = ns.getOrCreateTap(socketId, instanceId, host, port);
         if (tap != null) {

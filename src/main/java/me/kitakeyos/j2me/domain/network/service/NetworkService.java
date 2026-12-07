@@ -35,6 +35,9 @@ public class NetworkService {
 
     private static final Logger logger = Logger.getLogger(NetworkService.class.getName());
 
+    public static final int MAX_LOG_SIZE = NetworkActivityLog.MAX_LOG_SIZE;
+    public static final int MAX_PACKET_LOG_SIZE = NetworkActivityLog.MAX_PACKET_LOG_SIZE;
+
     private static final NetworkService INSTANCE = new NetworkService();
 
     private final NetworkEvents events = new NetworkEvents();

@@ -32,6 +32,8 @@ public class EmulatorClassLoader extends URLClassLoader {
     private static final Map<String, byte[]> sharedBytecodeCache = new ConcurrentHashMap<>();
 
     private final int instanceId;
+    // Instances may run different MicroEmulator JARs, so cache keys must include the JAR
+    private final String cacheKeyPrefix;
 
     /**
      * Clear the shared bytecode cache.
@@ -53,6 +55,7 @@ public class EmulatorClassLoader extends URLClassLoader {
     public EmulatorClassLoader(int instanceId, URL[] urls, ClassLoader parent) {
         super(urls, parent);
         this.instanceId = instanceId;
+        this.cacheKeyPrefix = java.util.Arrays.toString(urls) + "!";
         // Lets HookDispatcher resolve the declaring class of a hooked static
         // method, where there is no receiver to take the loader from.
         HookDispatcher.bindClassLoader(instanceId, this);
@@ -176,7 +179,8 @@ public class EmulatorClassLoader extends URLClassLoader {
     @Override
     protected Class<?> findClass(String name) throws ClassNotFoundException {
         // Try to load from shared RAM cache first
-        byte[] cachedBytes = sharedBytecodeCache.get(name);
+        String cacheKey = cacheKeyPrefix + name;
+        byte[] cachedBytes = sharedBytecodeCache.get(cacheKey);
         if (cachedBytes != null) {
             return defineClass(name, cachedBytes, 0, cachedBytes.length);
         }
@@ -197,7 +201,7 @@ public class EmulatorClassLoader extends URLClassLoader {
 
             // If not modified, save to shared RAM cache
             if (!result.isModified) {
-                sharedBytecodeCache.put(name, result.bytecode);
+                sharedBytecodeCache.put(cacheKey, result.bytecode);
             }
 
             return defineClass(name, result.bytecode, 0, result.bytecode.length);
