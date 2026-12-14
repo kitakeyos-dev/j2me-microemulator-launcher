@@ -7,12 +7,13 @@ instance, take screenshots, press keys and read network traffic.
 > **Security:** `run_script` executes arbitrary Java code inside the launcher process with your user
 > permissions. The server is **off by default**, listens on `127.0.0.1` only, rejects requests from
 > non-local browser origins, and requires a bearer token. Every tool call is shown in the
-> **Injection** tab log.
+> **MCP log** tab.
 
 ## Setup
 
-1. Run the launcher with a **JDK** (not a JRE). `run_script` compiles Java in memory and needs `javac`.
-2. Open **Settings**, tick **Enable MCP server**, pick a port (default `7790`) and press **OK**.
+1. Run the launcher with a **JDK** if you want `run_script`: it compiles Java in memory. On a JRE the
+   server still works but does not offer `run_script` (Settings ▸ AI / MCP says so).
+2. Open **Settings ▸ AI / MCP**, tick **Enable MCP server**, pick a port (default `7790`) and press **OK**.
 3. Click **Copy Claude Code command** and run it in a terminal. It looks like:
 
    ```bash
@@ -20,7 +21,7 @@ instance, take screenshots, press keys and read network traffic.
      --header "Authorization: Bearer <token>"
    ```
 
-4. Start an instance in the **Instances** tab, then ask the AI to work with it.
+4. Run a profile from the **Library**, then ask the AI to work with it.
 
 **Regenerate** issues a new token and restarts the server, so clients using the old token stop working.
 
@@ -28,10 +29,10 @@ instance, take screenshots, press keys and read network traffic.
 
 | Tool | Purpose |
 |------|---------|
-| `list_instances` | Running instances: id, MIDlet JAR, display size, speed, packet-capture flag |
+| `list_instances` | Running instances: id, game, profile, state, MIDlet JAR, display size, speed, packet-capture flag |
 | `list_classes` | Class names in the MIDlet JAR (optional substring `filter`) |
 | `describe_class` | Superclass, interfaces, fields (with current static values), constructors, methods |
-| `run_script` | Compile and run Java inside an instance; returns the log, the result or the exception |
+| `run_script` | Compile and run Java inside an instance; returns the log, the result or the exception. Only offered with a JDK |
 | `screenshot` | PNG of the instance screen (`scale` 1 to 4) |
 | `send_key` | `UP` `DOWN` `LEFT` `RIGHT` `FIRE` `SOFT1` `SOFT2` `0`-`9` `STAR` `POUND` `CLEAR`, any character, or `VK_*`; `action` press/down/up, `repeat`, `holdMs` |
 | `tap` | Click at (x, y) in screenshot coordinates |
@@ -45,6 +46,7 @@ instance, take screenshots, press keys and read network traffic.
 
 | Name | Meaning |
 |------|---------|
+| `ctx` | The `InjectionContext` (instance id, game, profile, `isStopRequested()`) |
 | `app` | The MIDlet `ClassLoader` |
 | `log` | `log.info / success / warn / error(...)` |
 | `print(o)` | Shortcut for `log.info` with readable arrays |
@@ -72,8 +74,8 @@ return get(player, "c");
 ```
 
 You can also send a full class that implements
-`me.kitakeyos.j2me.domain.injection.model.InjectionEntry`, which is the same contract as
-[Java Injection](INJECTION.md) JARs.
+`me.kitakeyos.j2me.domain.injection.model.InjectionEntry` (`execute(InjectionContext ctx)`), the same
+contract as plugin entries ([INJECTION.md](INJECTION.md)).
 
 Scripts run on a thread that belongs to the instance, so speed control applies to them and they are
 stopped when the instance shuts down. `timeoutMs` (default 10 s, max 120 s) caps how long the call waits.

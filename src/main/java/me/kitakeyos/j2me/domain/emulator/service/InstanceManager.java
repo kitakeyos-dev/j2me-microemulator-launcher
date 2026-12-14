@@ -4,35 +4,24 @@ import me.kitakeyos.j2me.domain.emulator.input.InputSynchronizer;
 import me.kitakeyos.j2me.domain.emulator.model.EmulatorInstance;
 import me.kitakeyos.j2me.domain.emulator.model.EmulatorInstance.InstanceState;
 import me.kitakeyos.j2me.domain.emulator.repository.InstanceRegistry;
-import me.kitakeyos.j2me.domain.graphics.service.GraphicsOptimizationService;
 
-import javax.swing.*;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Manages emulator instances with ID pool for efficient ID reuse.
- * Uses the InputSynchronizer interface (Dependency Inversion Principle) and
- * exposes itself through {@link InstanceRegistry} so collaborators can depend
- * on the narrow read or write half instead of this whole class.
+ * The live instances, with an ID pool so IDs are reused.
  */
 public class InstanceManager implements InstanceRegistry {
-    private final List<EmulatorInstance> instances;
-    private final JPanel instancesPanel;
-    private final InstanceIdPool idPool;
-    private InputSynchronizer inputSynchronizer;
+
+    // COW: instances start and stop on worker threads while the UI reads the list
+    private final List<EmulatorInstance> instances = new CopyOnWriteArrayList<>();
+    private final InstanceIdPool idPool = new InstanceIdPool();
     private final List<Runnable> instanceChangeListeners = new CopyOnWriteArrayList<>();
+    private InputSynchronizer inputSynchronizer;
 
-    public InstanceManager(JPanel instancesPanel) {
-        this.instances = new ArrayList<>();
-        this.instancesPanel = instancesPanel;
-        this.idPool = new InstanceIdPool();
-    }
-
-    /**
-     * Set the input synchronizer (dependency injection)
-     */
     public void setInputSynchronizer(InputSynchronizer inputSynchronizer) {
         this.inputSynchronizer = inputSynchronizer;
     }
@@ -45,39 +34,25 @@ public class InstanceManager implements InstanceRegistry {
 
     @Override
     public void removeInstance(EmulatorInstance instance) {
-        instances.remove(instance);
-        idPool.releaseId(instance.getInstanceId());
-        fireInstanceChanged();
-    }
-
-    public void clearAllInstances() {
-        for (EmulatorInstance instance : new ArrayList<>(instances)) {
-            if (instance.getState() == InstanceState.RUNNING) {
-                instance.shutdown();
-            }
+        if (instances.remove(instance)) {
             idPool.releaseId(instance.getInstanceId());
+            fireInstanceChanged();
         }
-        instances.clear();
-        instancesPanel.removeAll();
-        instancesPanel.revalidate();
-        instancesPanel.repaint();
-        fireInstanceChanged();
     }
 
+    /** Listeners run on the thread that changed the list. */
     public void addInstanceChangeListener(Runnable listener) {
         instanceChangeListeners.add(listener);
     }
 
     private void fireInstanceChanged() {
-        SwingUtilities.invokeLater(() -> {
-            for (Runnable listener : instanceChangeListeners) {
-                listener.run();
-            }
-        });
+        for (Runnable listener : instanceChangeListeners) {
+            listener.run();
+        }
     }
 
     public List<EmulatorInstance> getInstances() {
-        return instances;
+        return new ArrayList<>(instances);
     }
 
     @Override
@@ -91,16 +66,6 @@ public class InstanceManager implements InstanceRegistry {
         return running;
     }
 
-    public List<EmulatorInstance> getRunnableInstances() {
-        List<EmulatorInstance> runnable = new ArrayList<>();
-        for (EmulatorInstance instance : instances) {
-            if (instance.canRun()) {
-                runnable.add(instance);
-            }
-        }
-        return runnable;
-    }
-
     @Override
     public EmulatorInstance findInstance(int instanceId) {
         for (EmulatorInstance instance : instances) {
@@ -111,34 +76,26 @@ public class InstanceManager implements InstanceRegistry {
         return null;
     }
 
-    public int getInstanceCount() {
-        return instances.size();
+    /** The instance (starting or running) of a profile, or null. */
+    public EmulatorInstance findByProfile(String profileId) {
+        for (EmulatorInstance instance : instances) {
+            if (profileId.equals(instance.getProfileId())) {
+                return instance;
+            }
+        }
+        return null;
     }
 
     public int getNextInstanceId() {
         return idPool.acquireId();
     }
 
-    public void resetInstanceIdCounter() {
-        idPool.reset();
-    }
-
-    public String getIdPoolStatistics() {
-        return idPool.getStatistics();
-    }
-
-    public InputSynchronizer getInputSynchronizer() {
-        return inputSynchronizer;
-    }
+    // ===== Input sync =====
 
     public void setInputSynchronizationEnabled(boolean enabled) {
         if (inputSynchronizer != null) {
             inputSynchronizer.setEnabled(enabled);
         }
-    }
-
-    public boolean isInputSynchronizationEnabled() {
-        return inputSynchronizer != null && inputSynchronizer.isEnabled();
     }
 
     public void setInputScaleBySize(boolean scaleBySize) {
@@ -151,17 +108,14 @@ public class InstanceManager implements InstanceRegistry {
         return inputSynchronizer != null && inputSynchronizer.isScaleBySize();
     }
 
-    public void setSyncedInstanceIds(java.util.Set<Integer> instanceIds) {
+    public void setSyncedInstanceIds(Set<Integer> instanceIds) {
         if (inputSynchronizer != null) {
             inputSynchronizer.setSyncedInstanceIds(instanceIds);
         }
     }
 
-    public java.util.Set<Integer> getSyncedInstanceIds() {
-        if (inputSynchronizer != null) {
-            return inputSynchronizer.getSyncedInstanceIds();
-        }
-        return java.util.Collections.emptySet();
+    public Set<Integer> getSyncedInstanceIds() {
+        return inputSynchronizer != null ? inputSynchronizer.getSyncedInstanceIds() : Collections.<Integer>emptySet();
     }
 
     public void notifyInstanceStarted(EmulatorInstance instance) {
@@ -174,17 +128,6 @@ public class InstanceManager implements InstanceRegistry {
     public void notifyInstanceStopping(EmulatorInstance instance) {
         if (inputSynchronizer != null && inputSynchronizer.isEnabled()) {
             inputSynchronizer.detachListenersFromInstance(instance);
-        }
-        fireInstanceChanged();
-    }
-
-    /**
-     * Enable or disable graphics rendering for all running instances.
-     */
-    public void setGlobalGraphicsEnabled(boolean enabled) {
-        GraphicsOptimizationService service = GraphicsOptimizationService.getInstance();
-        for (EmulatorInstance instance : getRunningInstances()) {
-            service.setGraphicsEnabled(instance, enabled);
         }
     }
 }

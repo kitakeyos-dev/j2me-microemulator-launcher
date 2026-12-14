@@ -33,8 +33,15 @@ public class EmulatorInstance {
     private final int displayHeight;
     private final boolean fullDisplayMode;
 
+    // Who this instance runs as (set by the launcher before start)
+    private String appId;
+    private String appName;
+    private String profileId;
+    private String profileName;
+    private java.io.File dataDirectory; // RMS / MicroEmulator home of the profile
+
     // State management
-    private InstanceState state;
+    private volatile InstanceState state;
 
     // UI components
     private JPanel devicePanel;
@@ -60,6 +67,45 @@ public class EmulatorInstance {
         this.fullDisplayMode = fullDisplayMode;
         this.state = InstanceState.CREATED;
         this.resourceManager = new ResourceManager(instanceId);
+    }
+
+    // === Identity ===
+
+    public void bindProfile(String appId, String appName, String profileId, String profileName,
+            java.io.File dataDirectory) {
+        this.appId = appId;
+        this.appName = appName;
+        this.profileId = profileId;
+        this.profileName = profileName;
+        this.dataDirectory = dataDirectory;
+    }
+
+    public String getAppId() {
+        return appId;
+    }
+
+    public String getAppName() {
+        return appName;
+    }
+
+    public String getProfileId() {
+        return profileId;
+    }
+
+    public String getProfileName() {
+        return profileName;
+    }
+
+    public java.io.File getDataDirectory() {
+        return dataDirectory;
+    }
+
+    /** "Game · Profile" for titles and lists. */
+    public String getDisplayName() {
+        if (appName == null) {
+            return "#" + instanceId;
+        }
+        return profileName == null ? appName : appName + " · " + profileName;
     }
 
     // === Getters ===
@@ -222,7 +268,6 @@ public class EmulatorInstance {
 
     @Override
     public String toString() {
-        return String.format("EmulatorInstance{id=%d, state=%s, path=%s}",
-                instanceId, state, j2meFilePath);
+        return "#" + instanceId + " " + getDisplayName();
     }
 }

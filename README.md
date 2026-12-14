@@ -13,35 +13,33 @@ J2ME MicroEmulator Launcher is a powerful desktop application that enables runni
 - File cloning to prevent data loss
 - Icon caching for instant display
 
-### 🖥️ Multi-Instance Support
-- Run unlimited emulator instances simultaneously
-- Configurable display size (128-800px width, 128-1000px height)
-- Selective input synchronization across chosen instances with drag support
-- Individual instance control
+### 📚 Library: games and profiles
+- Add a game (.jar/.jad) with **+ Add game** or by dropping files on the window
+- A **profile** is a saved way to run a game: emulator, screen size, speed, full display mode, proxy.
+  Each profile has its own save data (RMS), so accounts never mix
+- Double-click a profile to run it; **Run N clones…** creates numbered profiles in one go
 
-### ⚙️ Emulator Management
-- Install and manage multiple emulator JARs
-- Per-emulator default display size configuration
-- Select emulator from dropdown when creating instances
-- Auto-creates default emulator from bundled `microemulator.jar`
+### 🖥️ Workspace
+- Every running profile gets a card: starting, running or failed with the reason and **↻ Retry**
+- Per-card speed, input sync (⇄), screenshot, packet capture, restart and stop
+- **■ Stop all**, scale, and a Performance popup (max paint FPS, stop painting when idle)
 
-### 🌐 Network Monitor
-- **Connection Logging**: Monitor all socket connections with timestamps
-- **Host/Port Redirection**: Redirect connections from one host:port to another
-- **Proxy Support**: SOCKS and HTTP proxy with authentication (username/password)
-- **Instance Filtering**: Apply rules to all instances or specific ones
-- **Auto-persistence**: Rules are automatically saved and loaded
+### 🌐 Network
+- Every connection logged with game · profile, actual address, proxy and error
+- Redirect rules with `*` host patterns, for all games, one game or one profile, in a set order
+- SOCKS5 / HTTP proxy per profile with username/password and a **Test** button
+- Per-instance packet capture with hex view. See [docs/NETWORK.md](docs/NETWORK.md)
 
-### 🔌 Java Injection
-- Load external JAR files to execute code against running instances
-- Direct access to MIDlet classes via custom classloader chain
-- Built-in logging system with real-time output
-- Hot-reload support for rapid development
-- See [docs/INJECTION.md](docs/INJECTION.md) for full guide
+### 🔌 Plugins and script console
+- Attach plugin JARs to a game: **entries** you run against an instance and **@Hook** classes that
+  intercept game methods, limited to chosen profiles if you want
+- Plugins reload by themselves when you rebuild the JAR
+- With a JDK: a script console to run Java snippets inside an instance
+- See [docs/INJECTION.md](docs/INJECTION.md) and [docs/HOOKING.md](docs/HOOKING.md)
 
 ### 🤖 AI Integration (MCP)
 - Embedded MCP server lets AI clients (e.g. Claude Code) inspect and script running games
-- Compile & run Java inside an instance, screenshots, key/tap input, packet capture
+- Screenshots, key/tap input, packet capture, and (with a JDK) compiling and running Java in an instance
 - Off by default, localhost-only, token-protected
 - See [docs/MCP.md](docs/MCP.md) for setup and tools
 
@@ -52,7 +50,7 @@ J2ME MicroEmulator Launcher is a powerful desktop application that enables runni
 
 ## Requirements
 
-- Java Runtime Environment (JRE) 8 or higher
+- Java 8 or higher (a JDK, not a JRE, enables the script console and MCP `run_script`)
 - MicroEmulator JAR file ([Download](https://sourceforge.net/projects/microemulator/files/microemulator/2.0.4/))
 - J2ME application files (.jar or .jad)
 
@@ -72,41 +70,33 @@ java -jar target/j2me-microemulator-launcher-*-jar-with-dependencies.jar
 
 ## Usage
 
-### First-Time Setup
-1. Go to the **Emulators** tab
-2. The default `microemulator.jar` is auto-configured
-3. To add more emulators, enter a name, browse for the JAR file, and click **Add Emulator**
+The window has the **Library** on the left and, on the right, the **Workspace** (running instances) and
+tool tabs (Network, Dev, MCP log, System).
 
-### Managing Applications
-1. Go to **Applications** tab
-2. Click **Add Application** to install a .jar or .jad file
-3. Apps are automatically saved and persist across sessions
-
-### Running Instances
-1. Go to **Instances** tab
-2. Select an application and an emulator from the dropdowns
-3. Set the number of instances and display size (auto-populated from emulator defaults)
-4. Click **Create & Run**
-
-### Network Monitor
-1. Click **Network Monitor** button in Instances tab
-2. **Connection Logs**: View all connection attempts
-3. **Redirection Rules**: Add rules to redirect host:port
-4. **Proxy Rules**: Configure SOCKS/HTTP proxy with optional authentication
-5. Rules are auto-saved and loaded on startup
+1. **Add a game**: **+ Add game**, or drop .jar/.jad files on the window. A first profile is created.
+2. **Run**: double-click a profile (or select it and press Enter / **▶ Run**). Running profiles are marked
+   in the library; running the same profile again brings its card to the front.
+3. **More profiles**: right-click the game ▸ **New profile…** or **Run N clones…** (with an optional
+   proxy list, one proxy per clone). Right-click a profile for **Edit…**, **Duplicate**, **Delete**.
+4. **Emulators**: the bundled `microemulator.jar` is set up automatically; add others in
+   **Settings ▸ Emulators** and pick one per profile.
+5. **Network**: the Network tab for connections, packets and redirect rules; the proxy is set per profile.
 
 ## Data Directory
 
 ```
 ./data/
-├── j2me_launcher.properties    # Main configuration
-├── j2me_apps.properties        # Installed applications
-├── emulators.properties        # Emulator configurations
-├── network_rules.properties    # Network redirection/proxy rules
-├── apps/                       # Cloned JAR/JAD files
-├── icons/                      # Application icons
-├── rms/                        # Per-instance data
-└── emulators/                  # Cloned emulator JARs
+├── j2me_launcher.properties    # Settings
+├── j2me_apps.properties        # Games
+├── emulators.properties        # Emulators
+├── profiles.json               # Profiles (proxy passwords in plain text)
+├── plugins.json                # Plugins attached to games
+├── network_rules.properties    # Redirect rules
+├── apps/                       # Copies of game JAR/JAD files
+├── icons/                      # Game icons
+├── rms/<profile id>/           # Save data of each profile
+├── screenshots/                # Screenshots
+└── emulators/                  # Copies of emulator JARs
 ```
 
 ## License

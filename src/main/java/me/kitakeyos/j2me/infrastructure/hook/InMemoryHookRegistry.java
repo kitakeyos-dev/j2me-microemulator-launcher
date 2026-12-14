@@ -73,15 +73,48 @@ public final class InMemoryHookRegistry implements HookRegistry {
         }
     }
 
+    /**
+     * For {@link #ALL_INSTANCES} — MIDlet classes, rewritten before their
+     * instance is known — answers "does any instance hook anything".
+     */
     @Override
     public boolean hasAnyHooks(int instanceId) {
+        if (instanceId == ALL_INSTANCES) {
+            for (InstanceHooks hooks : byInstance.values()) {
+                if (isNotEmpty(hooks)) {
+                    return true;
+                }
+            }
+            return false;
+        }
         return isNotEmpty(hooksFor(instanceId, false)) || isNotEmpty(hooksFor(ALL_INSTANCES, false));
     }
 
     @Override
     public boolean hasHooksForClass(int instanceId, String ownerInternalName) {
+        if (instanceId == ALL_INSTANCES) {
+            for (InstanceHooks hooks : byInstance.values()) {
+                if (ownedBy(hooks, ownerInternalName)) {
+                    return true;
+                }
+            }
+            return false;
+        }
         return ownedBy(hooksFor(instanceId, false), ownerInternalName)
                 || ownedBy(hooksFor(ALL_INSTANCES, false), ownerInternalName);
+    }
+
+    @Override
+    public boolean isHooked(int instanceId, MethodSignature signature) {
+        if (instanceId != ALL_INSTANCES) {
+            return find(instanceId, signature) != null;
+        }
+        for (InstanceHooks hooks : byInstance.values()) {
+            if (lookup(hooks, signature) != null) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override

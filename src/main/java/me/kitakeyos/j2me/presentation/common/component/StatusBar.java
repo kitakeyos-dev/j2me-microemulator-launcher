@@ -21,7 +21,10 @@ public class StatusBar extends JPanel {
         setLayout(new BorderLayout());
 
         // Message label
-        messageLabel = new JLabel();
+        messageLabel = new JLabel(" ");
+        setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.border()),
+                BorderFactory.createEmptyBorder(3, 8, 3, 8)));
         add(messageLabel, BorderLayout.WEST);
     }
 
@@ -32,16 +35,16 @@ public class StatusBar extends JPanel {
         messageLabel.setText(message);
         switch (type) {
             case INFO:
-                messageLabel.setForeground(Color.BLUE);
+                messageLabel.setForeground(Theme.text());
                 break;
             case SUCCESS:
-                messageLabel.setForeground(new Color(0, 128, 0));
+                messageLabel.setForeground(Theme.OK);
                 break;
             case ERROR:
-                messageLabel.setForeground(Color.RED);
+                messageLabel.setForeground(Theme.ERROR);
                 break;
             case WARNING:
-                messageLabel.setForeground(new Color(255, 140, 0));
+                messageLabel.setForeground(Theme.WARN);
                 break;
         }
     }

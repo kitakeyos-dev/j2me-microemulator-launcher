@@ -1,6 +1,5 @@
 package me.kitakeyos.j2me.domain.network.service;
 
-import me.kitakeyos.j2me.domain.network.model.ProxyRule;
 import me.kitakeyos.j2me.domain.network.model.RedirectionRule;
 import me.kitakeyos.j2me.domain.network.model.SocketRule;
 import me.kitakeyos.j2me.domain.network.repository.NetworkRuleRepository;
@@ -13,11 +12,7 @@ import java.util.logging.Logger;
 
 /**
  * Owns the configured connection rules and keeps them persisted.
- * <p>
- * Holds one heterogeneous list rather than a list per rule type, so adding a
- * rule type does not add a field, a getter pair and two persistence branches.
- * The typed accessors that remain exist for the network monitor UI, which
- * edits redirection and proxy rules through dedicated tables.
+ * List order is evaluation order: within a group the first match wins.
  */
 public class NetworkRuleStore {
 
@@ -32,22 +27,12 @@ public class NetworkRuleStore {
         this.events = events;
     }
 
-    /**
-     * Load the persisted rules, replacing anything currently held.
-     */
     public void load() {
         List<SocketRule> loaded = repository.loadAll();
         rules.clear();
         rules.addAll(loaded);
         logger.info("Loaded " + loaded.size() + " network rules");
         events.fireRulesChanged();
-    }
-
-    /**
-     * Persist the current rule set.
-     */
-    public void save() {
-        repository.saveAll(new ArrayList<>(rules));
     }
 
     public void addRule(SocketRule rule) {
@@ -60,16 +45,46 @@ public class NetworkRuleStore {
         onModified();
     }
 
+    /** Persist and announce an in-place edit of a rule already in the store. */
+    public void ruleChanged() {
+        onModified();
+    }
+
     /**
-     * @return every rule, in registration order
+     * Move a rule up (negative) or down (positive) among the rules of its type.
      */
+    public synchronized void move(SocketRule rule, int delta) {
+        List<SocketRule> copy = new ArrayList<>(rules);
+        int from = copy.indexOf(rule);
+        if (from < 0) {
+            return;
+        }
+        int to = from;
+        int step = delta < 0 ? -1 : 1;
+        for (int moved = 0; moved < Math.abs(delta); ) {
+            int next = to + step;
+            if (next < 0 || next >= copy.size()) {
+                break;
+            }
+            to = next;
+            if (copy.get(to).getClass() == rule.getClass()) {
+                moved++;
+            }
+        }
+        if (to == from) {
+            return;
+        }
+        copy.remove(from);
+        copy.add(to, rule);
+        rules.clear();
+        rules.addAll(copy);
+        onModified();
+    }
+
     public List<SocketRule> getRules() {
         return Collections.unmodifiableList(rules);
     }
 
-    /**
-     * @return every rule of the given type, in registration order
-     */
     public <T extends SocketRule> List<T> getRules(Class<T> type) {
         List<T> result = new ArrayList<>();
         for (SocketRule rule : rules) {
@@ -80,51 +95,27 @@ public class NetworkRuleStore {
         return Collections.unmodifiableList(result);
     }
 
-    /**
-     * Drop every rule of the given type without persisting — used to reset
-     * state before a load.
-     */
-    public void clearRules(Class<? extends SocketRule> type) {
-        rules.removeIf(type::isInstance);
-        events.fireRulesChanged();
-    }
-
-    // === Typed convenience accessors used by the network monitor UI ===
-
-    public void addRedirectionRule(RedirectionRule rule) {
-        addRule(rule);
-    }
-
-    public void removeRedirectionRule(RedirectionRule rule) {
-        removeRule(rule);
-    }
-
     public List<RedirectionRule> getRedirectionRules() {
         return getRules(RedirectionRule.class);
     }
 
-    public void clearRedirectionRules() {
-        clearRules(RedirectionRule.class);
+    /** Drop every rule scoped to a game, e.g. when the game is uninstalled. */
+    public void removeRulesForApp(String appId) {
+        if (rules.removeIf(r -> r instanceof RedirectionRule && appId.equals(((RedirectionRule) r).getScopeAppId()))) {
+            onModified();
+        }
     }
 
-    public void addProxyRule(ProxyRule rule) {
-        addRule(rule);
-    }
-
-    public void removeProxyRule(ProxyRule rule) {
-        removeRule(rule);
-    }
-
-    public List<ProxyRule> getProxyRules() {
-        return getRules(ProxyRule.class);
-    }
-
-    public void clearProxyRules() {
-        clearRules(ProxyRule.class);
+    /** Drop every rule scoped to a profile, e.g. when the profile is deleted. */
+    public void removeRulesForProfile(String profileId) {
+        if (rules.removeIf(r -> r instanceof RedirectionRule
+                && profileId.equals(((RedirectionRule) r).getScopeProfileId()))) {
+            onModified();
+        }
     }
 
     private void onModified() {
+        repository.saveAll(new ArrayList<>(rules));
         events.fireRulesChanged();
-        save();
     }
 }

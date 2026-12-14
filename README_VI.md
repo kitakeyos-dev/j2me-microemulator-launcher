@@ -13,35 +13,33 @@ J2ME MicroEmulator Launcher là ứng dụng desktop mạnh mẽ cho phép chạ
 - Sao chép file để tránh mất dữ liệu
 - Cache icon để hiển thị tức thì
 
-### 🖥️ Hỗ Trợ Đa Instance
-- Chạy không giới hạn số lượng emulator instances cùng lúc
-- Tùy chỉnh kích thước màn hình (rộng 128-800px, cao 128-1000px)
-- Đồng bộ input có chọn lọc giữa các instance với hỗ trợ kéo thả
-- Điều khiển từng instance riêng lẻ
+### 📚 Thư viện: game và profile
+- Thêm game (.jar/.jad) bằng **+ Thêm game** hoặc kéo thả file vào cửa sổ
+- **Profile** là một cách chạy game đã lưu: emulator, kích thước màn hình, tốc độ, full display mode, proxy.
+  Mỗi profile có dữ liệu lưu (RMS) riêng nên các tài khoản không lẫn nhau
+- Double-click profile để chạy; **Chạy N clone…** tạo nhiều profile đánh số một lần
 
-### ⚙️ Quản Lý Emulator
-- Cài đặt và quản lý nhiều emulator JAR
-- Cấu hình kích thước màn hình mặc định cho từng emulator
-- Chọn emulator từ dropdown khi tạo instances
-- Tự động tạo emulator mặc định từ `microemulator.jar`
+### 🖥️ Workspace
+- Mỗi profile đang chạy có một thẻ: đang khởi động, đang chạy, hoặc lỗi kèm lý do và nút **↻ Thử lại**
+- Trên từng thẻ: tốc độ, đồng bộ input (⇄), chụp màn hình, bắt gói tin, khởi động lại, dừng
+- **■ Dừng hết**, tỉ lệ hiển thị, và popup Hiệu năng (FPS vẽ tối đa, ngừng vẽ khi không thao tác)
 
-### 🌐 Network Monitor
-- **Ghi Log Kết Nối**: Theo dõi tất cả kết nối socket với timestamp
-- **Chuyển Hướng Host/Port**: Chuyển hướng kết nối từ host:port này sang host:port khác
-- **Hỗ Trợ Proxy**: SOCKS và HTTP proxy với xác thực (username/password)
-- **Lọc Theo Instance**: Áp dụng rules cho tất cả instances hoặc instance cụ thể
-- **Tự Động Lưu**: Rules được tự động lưu và load
+### 🌐 Mạng
+- Ghi log mọi kết nối kèm game · profile, địa chỉ thực tế, proxy và lỗi
+- Luật chuyển hướng với host dạng `*`, cho mọi game, một game hoặc một profile, theo thứ tự
+- Proxy SOCKS5 / HTTP cho từng profile, có username/password và nút **Kiểm tra**
+- Bắt gói tin theo instance, xem dạng hex. Xem [docs/NETWORK.md](docs/NETWORK.md)
 
-### 🔌 Java Injection
-- Nạp file JAR bên ngoài để thực thi code lên các instance đang chạy
-- Truy cập trực tiếp MIDlet classes qua classloader chain tùy chỉnh
-- Hệ thống logging tích hợp với output real-time
-- Hỗ trợ hot-reload cho phát triển nhanh
-- Xem [docs/INJECTION.md](docs/INJECTION.md) để biết thêm chi tiết
+### 🔌 Plugin và script console
+- Gắn plugin JAR vào game: **entry** để chạy lên instance và class **@Hook** để can thiệp method của game,
+  có thể giới hạn cho vài profile
+- Plugin tự nạp lại khi bạn build lại JAR
+- Nếu chạy bằng JDK: có script console để chạy đoạn Java trong instance
+- Xem [docs/INJECTION.md](docs/INJECTION.md) và [docs/HOOKING.md](docs/HOOKING.md)
 
 ### 🤖 Tích Hợp AI (MCP)
 - MCP server nhúng sẵn cho phép AI client (vd. Claude Code) khám phá và viết script cho game đang chạy
-- Biên dịch & chạy Java trong instance, chụp màn hình, gửi phím/chạm, bắt gói tin
+- Chụp màn hình, gửi phím/chạm, bắt gói tin, và (khi có JDK) biên dịch & chạy Java trong instance
 - Tắt mặc định, chỉ nghe trên localhost, yêu cầu token
 - Xem [docs/MCP.md](docs/MCP.md) để biết cách cài đặt và danh sách tool
 
@@ -52,7 +50,7 @@ J2ME MicroEmulator Launcher là ứng dụng desktop mạnh mẽ cho phép chạ
 
 ## Yêu Cầu
 
-- Java Runtime Environment (JRE) 8 trở lên
+- Java 8 trở lên (dùng JDK thay vì JRE để có script console và MCP `run_script`)
 - File MicroEmulator JAR ([Tải về](https://sourceforge.net/projects/microemulator/files/microemulator/2.0.4/))
 - File ứng dụng J2ME (.jar hoặc .jad)
 
@@ -72,40 +70,33 @@ java -jar target/j2me-microemulator-launcher-*-jar-with-dependencies.jar
 
 ## Hướng Dẫn Sử Dụng
 
-### Thiết Lập Lần Đầu
-1. Vào tab **Emulators**
-2. Emulator mặc định `microemulator.jar` đã được tự động cấu hình
-3. Để thêm emulator khác, nhập tên, chọn file JAR, và click **Add Emulator**
+Cửa sổ gồm **Thư viện** bên trái; bên phải là **Workspace** (các instance đang chạy) và
+các tab công cụ (Network, Dev, MCP log, Hệ thống).
 
-### Quản Lý Ứng Dụng
-1. Vào tab **Applications**
-2. Click **Add Application** để cài file .jar hoặc .jad
-3. Ứng dụng được tự động lưu và còn lại sau khi khởi động lại
-
-### Chạy Instances
-1. Vào tab **Instances**
-2. Chọn ứng dụng và emulator từ dropdown
-3. Đặt số lượng instances và kích thước màn hình (tự động từ emulator defaults)
-4. Click **Create & Run**
-
-### Network Monitor
-1. Click nút **Network Monitor** trong tab Instances
-2. **Connection Logs**: Xem tất cả kết nối
-3. **Redirection Rules**: Thêm rules chuyển hướng host:port
-4. **Proxy Rules**: Cấu hình SOCKS/HTTP proxy với xác thực tùy chọn
-5. Rules được tự động lưu và load khi khởi động
+1. **Thêm game**: **+ Thêm game**, hoặc kéo thả file .jar/.jad vào cửa sổ. Profile đầu tiên được tạo sẵn.
+2. **Chạy**: double-click profile (hoặc chọn rồi nhấn Enter / **▶ Chạy**). Profile đang chạy được đánh dấu
+   trong thư viện; chạy lại profile đó sẽ đưa thẻ của nó lên trước.
+3. **Thêm profile**: chuột phải game ▸ **Tạo profile…** hoặc **Chạy N clone…** (kèm danh sách proxy,
+   mỗi clone một proxy). Chuột phải profile để **Sửa…**, **Nhân bản**, **Xoá**.
+4. **Emulator**: `microemulator.jar` đi kèm được cấu hình tự động; thêm emulator khác trong
+   **Cài đặt ▸ Giả lập** rồi chọn cho từng profile.
+5. **Mạng**: Tab Network để xem kết nối, gói tin và luật chuyển hướng; proxy đặt theo từng profile.
 
 ## Thư Mục Dữ Liệu
 
 ```
 ./data/
-├── j2me_launcher.properties    # Cấu hình chính
-├── j2me_apps.properties        # Danh sách ứng dụng
-├── emulators.properties        # Cấu hình emulators
-├── network_rules.properties    # Rules redirection/proxy
-├── apps/                       # Files JAR/JAD đã sao chép
-├── icons/                      # Icons ứng dụng
-└── rms/                        # Dữ liệu theo instance
+├── j2me_launcher.properties    # Cài đặt
+├── j2me_apps.properties        # Danh sách game
+├── emulators.properties        # Emulators
+├── profiles.json               # Profile (mật khẩu proxy lưu dạng văn bản thường)
+├── plugins.json                # Plugin gắn với game
+├── network_rules.properties    # Luật chuyển hướng
+├── apps/                       # Bản sao file JAR/JAD
+├── icons/                      # Icon game
+├── rms/<profile id>/           # Dữ liệu lưu của từng profile
+├── screenshots/                # Ảnh chụp màn hình
+└── emulators/                  # Bản sao emulator JAR
 ```
 
 ## Giấy Phép

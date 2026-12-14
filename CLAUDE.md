@@ -11,7 +11,7 @@ J2ME MicroEmulator Launcher is a Java Swing desktop app for running and managing
 ```bash
 mvn clean package                    # Build fat JAR
 java -jar target/j2me-microemulator-launcher-*-jar-with-dependencies.jar  # Run
-mvn test                             # Run tests (no tests exist yet)
+mvn test                             # JUnit 4 unit tests (network, rules, hook registry)
 ```
 
 Requires JDK 8+. Targets Java 8 bytecode. Maven 3.6+.
@@ -34,27 +34,30 @@ Presentation (Swing UI) -> Application (Orchestration) -> Domain (Business Logic
 ### Layer packages under `me.kitakeyos.j2me`:
 
 - **`domain/`** - Core business logic, no external dependencies. Contains models, repository interfaces, and services for: application management, emulator instances, network rules/logging, Java injection, speed control, graphics optimization.
-- **`application/`** - Orchestration layer. `MainApplication` is the entry point and DI container (singleton JFrame). `EmulatorLauncher` coordinates instance startup via reflection. `ApplicationConfig` manages settings.
-- **`infrastructure/`** - Concrete implementations. Custom `EmulatorClassLoader` with reverse delegation (MIDlet classes first). ASM bytecode visitors (`InstrumentationClassVisitor`, `SystemCallInterceptor`) intercept Thread.sleep() and Socket creation. `MonitoredSocket`/streams wrap I/O for packet capture. Properties-file persistence for all repositories.
-- **`presentation/`** - Swing UI organized by feature. 4 tab panels: Applications, Emulators, Instances, Injection. `BaseTabPanel` is the common base class. Dialogs for network monitoring and system monitoring.
+- **`application/`** - Orchestration layer. `AppContext` is the composition root: builds every service and repository and is the only thing the UI receives. `LaunchService` runs/stops a profile (one instance per profile, listener events on the EDT); `EmulatorLauncher` does the reflective MicroEmulator startup. `MainApplication` is the entry point and main JFrame. `ApplicationConfig` manages settings.
+- **`infrastructure/`** - Concrete implementations. Custom `EmulatorClassLoader` with reverse delegation (MIDlet classes first). ASM bytecode visitors (`InstrumentationClassVisitor`, `SystemCallInterceptor`) intercept Thread.sleep() and Socket creation. `MonitoredSocket`/streams wrap I/O for packet capture. Persistence: properties files for apps/emulators/network rules/config, JSON (Gson) for `profiles.json` and `plugins.json`. `JarPluginManager` scans, loads and hot-reloads plugin JARs; `ScriptRunner` (`infrastructure/injection`) compiles console/MCP scripts.
+- **`presentation/`** - Swing UI by feature: `library/` (tree of games → profiles + plugins, `ProfileDialog`, `ProxyEditor`), `workspace/` (`WorkspacePanel` with one `InstanceCard` per running instance), `tools/` (Network, Dev = plugin entries + script console, MCP log, System tabs), `settings/SettingsDialog` (General, Emulators, Performance, AI/MCP). `common/component/Theme` holds shared colors.
 
 ### Key architectural patterns
 
+- **Games, profiles, instances**: a game (`J2meApplication`) has profiles (`Profile`: emulator, size, speed, full display, proxy). A profile's save data lives in `data/rms/<profileId>`. An instance is the runtime of one profile; `InstanceManager` tracks them (no UI types in domain).
+- **Plugins belong to a game**: `PluginManager` (domain port) / `JarPluginManager`. Entries implement `InjectionEntry.execute(InjectionContext)` and run on an `XThread` via `EntryRunner`; `@Hook` classes are registered per instance at launch (scoped to chosen profiles) and released at cleanup. MIDlet classes are rewritten with instance id ALL and `HookDispatcher` resolves the real instance at call time.
+- **Per-profile network route**: `RouteContextResolver` gives `SocketConnector` the instance's game/profile/proxy; redirect rules (wildcard host, scope all/game/profile, ordered) apply first, then the profile proxy (SOCKS5/HTTP CONNECT with auth in `PlainSocketOpener`).
 - **Reverse-delegation ClassLoader**: `EmulatorClassLoader` loads MIDlet classes before delegating to parent, opposite of standard Java classloading. Each emulator instance gets its own classloader for isolation.
-- **Load-time bytecode transformation**: J2ME app classes are instrumented via ASM when loaded. `SystemCallInterceptor` redirects `Thread.sleep()` through `SpeedHelper` (for speed control) and `new Socket()` through `SystemCallHandler` (for network monitoring/redirection).
+- **Load-time bytecode transformation**: J2ME app classes are instrumented via ASM when loaded. `SystemCallInterceptor` redirects `Thread.sleep()` through `SpeedHelper` (for speed control) and `new Socket()` / `URL.openConnection()` through `SystemCallHandler` (for network monitoring/redirection/proxy).
 - **Reflection-based MicroEmulator integration**: MicroEmulator is loaded at runtime via classloader; all access to its internals uses reflection since the launcher can't compile against it directly.
 - **Singleton services**: `NetworkService`, `SpeedService`, `GraphicsOptimizationService` are singletons shared across all instances.
-- **MCP server** (`infrastructure/mcp`): optional, off by default. Hand-rolled Streamable HTTP JSON-RPC on 127.0.0.1 (`com.sun.net.httpserver` + Gson, no SDK, Java 8 compatible), bearer-token auth. `ScriptRunner` compiles scripts in memory with `javax.tools` (needs a JDK) and runs them on an `XThread` of the target instance via the `InjectionEntry` contract. Started/stopped by `MainApplication.applyMcpSettings()`. User docs: `docs/MCP.md`.
-- **i18n via ResourceBundle**: `Messages` class loads `messages.properties` (English) or `messages_vi.properties` (Vietnamese) based on `ApplicationConfig` language setting. UI rebuilds on language change via `MainApplication.rebuildUI()`.
+- **MCP server** (`infrastructure/mcp`): optional, off by default. Hand-rolled Streamable HTTP JSON-RPC on 127.0.0.1 (`com.sun.net.httpserver` + Gson, no SDK, Java 8 compatible), bearer-token auth. `ScriptRunner` compiles scripts in memory with `javax.tools` (needs a JDK) and runs them on an `XThread` of the target instance via the `InjectionEntry` contract; `run_script` is only registered when a compiler is available. Started/stopped by `AppContext.applyMcpSettings()`. User docs: `docs/MCP.md`.
+- **i18n via ResourceBundle**: `Messages` class loads `messages.properties` (English) or `messages_vi.properties` (Vietnamese) based on `ApplicationConfig` language setting. A language change applies on the next launch (Settings shows a restart notice). Bundles are `\uXXXX`-escaped; avoid apostrophes (MessageFormat).
 - **Per-instance packet tapping**: `SocketTap`/`TapStream` provide stream-based packet capture per socket. Tapping is off by default and enabled per-instance via `NetworkService.enableTapping()`. Expandable byte buffer avoids fixed-size limitations.
 
 ## Entry Point
 
-`me.kitakeyos.j2me.application.MainApplication.main()` - creates the singleton JFrame, initializes all services and UI tabs.
+`me.kitakeyos.j2me.application.MainApplication.main()` - builds `AppContext`, then the main window (Library | Workspace / tool tabs, status bar).
 
 ## Data Directory
 
-Runtime state lives in `./data/`: properties files for apps, emulators, network rules, and launcher config; subdirectories for cloned JARs, icons, RMS data, and emulator JARs.
+Runtime state lives in `./data/`: properties files for apps, emulators, network rules and launcher config; `profiles.json`, `plugins.json`; subdirectories for cloned JARs, icons, `rms/<profileId>`, screenshots and emulator JARs. No users yet: data formats can change without migration.
 
 ## Conventions
 

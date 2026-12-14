@@ -92,7 +92,7 @@ public class HookClassVisitor extends ClassAdapter {
         if (!classHasHooks || !isRewritable(access, name)) {
             return super.visitMethod(access, name, desc, signature, exceptions);
         }
-        if (lookup.find(instanceId, MethodSignature.of(owner, name, desc)) == null) {
+        if (!lookup.isHooked(instanceId, MethodSignature.of(owner, name, desc))) {
             return super.visitMethod(access, name, desc, signature, exceptions);
         }
 

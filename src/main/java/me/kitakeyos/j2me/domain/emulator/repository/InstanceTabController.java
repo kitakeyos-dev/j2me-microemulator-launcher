@@ -13,8 +13,8 @@ import me.kitakeyos.j2me.domain.emulator.model.EmulatorInstance;
 public interface InstanceTabController {
 
     /**
-     * Remove the instance's tab from the running-instances view.
-     * Implementations must tolerate being called off the EDT.
+     * The game exited by itself: shut the instance down and remove it from view.
+     * Called on a game thread; implementations must not block it.
      */
     void removeInstanceTab(EmulatorInstance instance);
 }

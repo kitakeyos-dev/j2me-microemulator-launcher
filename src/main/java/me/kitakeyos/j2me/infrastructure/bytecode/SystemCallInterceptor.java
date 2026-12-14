@@ -92,6 +92,17 @@ public class SystemCallInterceptor extends MethodAdapter {
             return;
         }
 
+        // http:// and https:// (org.microemu.cldc.http.Connection): url.openConnection()
+        if (opcode == Opcodes.INVOKEVIRTUAL && owner.equals("java/net/URL") && name.equals("openConnection")
+                && desc.equals("()Ljava/net/URLConnection;")) {
+            // Stack: [url] -> [url, instanceId]
+            mv.visitLdcInsn(instanceId);
+            mv.visitMethodInsn(Opcodes.INVOKESTATIC, INJECTED_CLASS, "openUrlConnection",
+                    "(Ljava/net/URL;I)Ljava/net/URLConnection;");
+            modificationTracker.setModified(true);
+            return;
+        }
+
         // Handle System.exit
         if (opcode == Opcodes.INVOKESTATIC) {
             if ((name.equals("exit")) && (owner.equals("java/lang/System"))) {

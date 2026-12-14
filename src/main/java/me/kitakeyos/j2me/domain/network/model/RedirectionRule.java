@@ -1,54 +1,95 @@
 package me.kitakeyos.j2me.domain.network.model;
 
+import java.util.regex.Pattern;
+
 /**
- * Represents a redirection rule for socket connections.
- * When a connection matches originalHost:originalPort, it will be redirected to
- * targetHost:targetPort.
+ * Sends connections to {@code hostPattern:port} somewhere else.
+ * <ul>
+ *   <li>{@code hostPattern} may use {@code *} as a wildcard ({@code *.example.com}).</li>
+ *   <li>{@code port} 0 matches any port; {@code targetPort} 0 keeps the requested port.</li>
+ *   <li>Scope: every connection, one game ({@code scopeAppId}) or one profile ({@code scopeProfileId}).</li>
+ * </ul>
+ * Matched against the requested address, so chained rules cannot bounce a
+ * connection through a second hop.
  */
 public class RedirectionRule implements SocketRule {
 
-    /**
-     * Group and order for every address-rewriting rule. Redirection runs before
-     * proxy selection so the proxy sees the final destination.
-     */
     public static final String GROUP = "address";
     public static final int ORDER = 100;
 
-    private final String originalHost;
-    private final int originalPort;
-    private final String targetHost;
-    private final int targetPort;
-    private final int instanceId; // -1 means apply to all instances
-    private boolean enabled;
+    private String hostPattern;
+    private int port;
+    private String targetHost;
+    private int targetPort;
+    private String scopeAppId;     // null = every game
+    private String scopeProfileId; // null = every profile of the scope game
+    private boolean enabled = true;
 
-    public RedirectionRule(String originalHost, int originalPort, String targetHost, int targetPort, int instanceId) {
-        this.originalHost = originalHost;
-        this.originalPort = originalPort;
+    private transient Pattern compiled;
+
+    public RedirectionRule(String hostPattern, int port, String targetHost, int targetPort) {
+        setHostPattern(hostPattern);
+        this.port = port;
         this.targetHost = targetHost;
         this.targetPort = targetPort;
-        this.instanceId = instanceId;
-        this.enabled = true;
     }
 
-    public String getOriginalHost() {
-        return originalHost;
+    public String getHostPattern() {
+        return hostPattern;
     }
 
-    public int getOriginalPort() {
-        return originalPort;
+    public void setHostPattern(String hostPattern) {
+        this.hostPattern = hostPattern.trim();
+        StringBuilder regex = new StringBuilder();
+        String[] parts = this.hostPattern.split("\\*", -1);
+        for (int i = 0; i < parts.length; i++) {
+            if (i > 0) {
+                regex.append(".*");
+            }
+            regex.append(Pattern.quote(parts[i]));
+        }
+        this.compiled = Pattern.compile(regex.toString(), Pattern.CASE_INSENSITIVE);
+    }
+
+    public int getPort() {
+        return port;
+    }
+
+    public void setPort(int port) {
+        this.port = port;
     }
 
     public String getTargetHost() {
         return targetHost;
     }
 
+    public void setTargetHost(String targetHost) {
+        this.targetHost = targetHost;
+    }
+
     public int getTargetPort() {
         return targetPort;
     }
 
-    @Override
-    public int getInstanceId() {
-        return instanceId;
+    public void setTargetPort(int targetPort) {
+        this.targetPort = targetPort;
+    }
+
+    public String getScopeAppId() {
+        return scopeAppId;
+    }
+
+    public String getScopeProfileId() {
+        return scopeProfileId;
+    }
+
+    /**
+     * @param appId     null for every game
+     * @param profileId null for every profile of {@code appId}
+     */
+    public void setScope(String appId, String profileId) {
+        this.scopeAppId = appId;
+        this.scopeProfileId = appId == null ? null : profileId;
     }
 
     @Override
@@ -70,32 +111,33 @@ public class RedirectionRule implements SocketRule {
         return ORDER;
     }
 
-    /**
-     * Check if this rule applies to the given instance and host:port
-     */
-    public boolean matches(int instanceId, String host, int port) {
-        if (!enabled)
+    public boolean matchesHost(String host) {
+        return host != null && compiled.matcher(host).matches();
+    }
+
+    public boolean inScope(String appId, String profileId) {
+        if (scopeAppId != null && !scopeAppId.equals(appId)) {
             return false;
-        if (this.instanceId != ALL_INSTANCES && this.instanceId != instanceId)
-            return false;
-        return originalHost.equalsIgnoreCase(host) && originalPort == port;
+        }
+        return scopeProfileId == null || scopeProfileId.equals(profileId);
     }
 
     @Override
     public boolean matches(SocketRoute route) {
-        // Matched against the requested address, so chained redirections cannot
-        // bounce a connection through a second hop.
-        return matches(route.getInstanceId(), route.getRequestedHost(), route.getRequestedPort());
+        return enabled
+                && inScope(route.getAppId(), route.getProfileId())
+                && (port == 0 || port == route.getRequestedPort())
+                && matchesHost(route.getRequestedHost());
     }
 
     @Override
     public void apply(SocketRoute route) {
-        route.redirectTo(targetHost, targetPort);
+        route.redirectTo(targetHost, targetPort == 0 ? route.getRequestedPort() : targetPort);
     }
 
     @Override
     public String toString() {
-        String scope = instanceId == ALL_INSTANCES ? "ALL" : "#" + instanceId;
-        return String.format("[%s] %s:%d -> %s:%d", scope, originalHost, originalPort, targetHost, targetPort);
+        return hostPattern + ":" + (port == 0 ? "*" : String.valueOf(port)) + " -> " + targetHost + ":"
+                + (targetPort == 0 ? "*" : String.valueOf(targetPort));
     }
 }

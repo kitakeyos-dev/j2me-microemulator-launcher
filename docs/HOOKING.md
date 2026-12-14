@@ -16,10 +16,10 @@ Cơ chế sử dụng thư viện **ASM** để biến đổi bytecode khi MIDle
 │ 1. User Hook JAR: @Hook("acc1.ReadMessenge")                │
 │    @Apply(method = "GD", descriptor = "(Lacc1/Message;)...")│
 └──────────────────────────┬──────────────────────────────────┘
-                           │ (Nạp qua HookJarLoader)
+                           │ (Plugin của game, đăng ký khi instance khởi động)
                            ▼
 ┌─────────────────────────────────────────────────────────────┐
-│ 2. InMemoryHookRegistry (Lưu danh sách MethodInterceptor)   │
+│ 2. InMemoryHookRegistry (MethodInterceptor theo instance)   │
 └──────────────────────────┬──────────────────────────────────┘
                            │ (Game nạp class qua MIDletClassLoader)
                            ▼
@@ -33,7 +33,7 @@ Cơ chế sử dụng thư viện **ASM** để biến đổi bytecode khi MIDle
 ┌─────────────────────────────────────────────────────────────┐
 │ 4. HookDispatcher.dispatch(...)                             │
 │    - Tạo HookInvocation                                     │
-│    - Gắn active MIDletClassLoader                           │
+│    - Xác định instance thật (XThread / classloader)         │
 │    - Chuyển tiếp vào hàm @Apply                             │
 │    - inv.proceed() gọi lại $orig qua Reflection             │
 └─────────────────────────────────────────────────────────────┘
@@ -41,7 +41,7 @@ Cơ chế sử dụng thư viện **ASM** để biến đổi bytecode khi MIDle
 
 1. **Đổi tên hàm gốc**: Hàm gốc được đổi tên thành `<tên_hàm>$orig` và chuyển sang `private synthetic`.
 2. **Sinh hàm Trampoline**: Sinh hàm mới trùng tên và descriptor, thực hiện gom tham số vào `Object[]` và gọi `HookDispatcher.dispatch(...)`.
-3. **Dynamic ClassLoader Delegation**: `DynamicHookClassLoader` tự động ủy quyền sang `MIDletClassLoader` khi hook code cần truy cập class game (`acc1.Message`, `acc1.Class_DW`...).
+3. **Dynamic ClassLoader Delegation**: classloader của plugin tự động ủy quyền sang `MIDletClassLoader` của instance khi hook code cần truy cập class game (`acc1.Message`, `acc1.Class_DW`...).
 
 ---
 
@@ -190,27 +190,27 @@ public class ReadMessageHook {
 
 ## 5. Quy trình sử dụng trên Launcher
 
-1. **Build JAR Hook**:
-   ```bash
-   mvn clean package
-   ```
-2. **Nạp Hook vào Launcher**:
-   - Mở J2ME Launcher -> chuyển sang tab **Injection**.
-   - Bấm nút **Load Hooks** (hoặc **Nạp Hook**) -> Chọn file `.jar` vừa build.
-   - Console sẽ hiển thị thông báo đã nạp thành công các class hook.
-3. **Chạy Instance Game**:
-   - Bấm **Start Instance** game.
-   - Khi game nạp các class tương ứng, launcher sẽ tự động hook vào bytecode.
-   - Khi game gọi đến hàm mục tiêu, code hook của bạn sẽ được kích hoạt.
-4. **Xóa Hook**:
-   - Bấm **Clear Hooks** trên giao diện để hủy toàn bộ hook đang đăng ký.
+1. **Build JAR Hook**: `mvn clean package`. Một JAR có thể chứa cả hook lẫn entry
+   (xem [INJECTION.md](INJECTION.md)).
+2. **Gắn vào game**: Library ▸ chuột phải game ▸ **Add plugin…** ▸ chọn file `.jar`.
+   **Details…** liệt kê các class hook tìm thấy (`class → target`) và class bị bỏ qua kèm lý do.
+3. **Phạm vi**: mặc định plugin áp dụng cho mọi profile của game. **Profiles…** để giới hạn vài profile;
+   bỏ tick **Enabled** để tắt mà không xoá.
+4. **Chạy profile**: hook được đăng ký cho instance lúc nó khởi động, và gỡ khi instance dừng.
+   Instance của profile khác (hoặc game khác) không bị ảnh hưởng.
 
 ---
 
 ## 6. Lưu ý quan trọng (Best Practices)
 
 > [!IMPORTANT]
-> **Thứ tự thực hiện**: Vì bytecode được biến đổi lúc class được nạp vào bộ nhớ lần đầu (`ClassLoader.findClass`), bạn phải **bấm "Load Hooks" TRƯỚC KHI bấm "Start Instance"**. Nếu instance đã chạy trước đó, hãy Stop và Start lại.
+> **Hook áp dụng lúc khởi động**: bytecode được biến đổi khi game nạp class lần đầu. Launcher theo dõi
+> JAR (2 giây/lần) và tự nạp lại khi bạn build lại; nếu instance đang chạy có hook đã cũ, thẻ instance
+> hiện *Plugin hooks changed* kèm nút **Restart**.
 
 > [!TIP]
-> **Hỗ trợ Code Typed**: Nhờ `DynamicHookClassLoader`, bạn có thể `import` và khởi tạo trực tiếp các class của Game (`acc1.Message`, `acc1.Item`, v.v.) bên trong Hook mà không bị lỗi `NoClassDefFoundError`.
+> **Hỗ trợ Code Typed**: classloader của plugin tìm class trong JAR plugin trước, rồi API launcher, rồi game,
+> nên bạn có thể `import` và khởi tạo trực tiếp class của game (`acc1.Message`, `acc1.Item`, …).
+
+> [!NOTE]
+> Class game của instance có hook không dùng cache bytecode chung, nên instance đó nạp chậm hơn một chút.

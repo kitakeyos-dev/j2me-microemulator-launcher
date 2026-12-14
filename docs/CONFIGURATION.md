@@ -298,9 +298,8 @@ public class ApplicationConfig {
 ### First-Time Setup
 
 1. **Set MicroEmulator path**:
-   - Go to the Emulators tab
    - The default emulator is auto-configured
-   - To add more, enter a name, browse for the JAR, click Add
+   - To add more: Settings ▸ Emulators, then pick one per profile
 
 2. **Configure display size**:
    - Default is 240x320 (QVGA)

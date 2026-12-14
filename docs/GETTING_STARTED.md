@@ -47,155 +47,55 @@ mvn clean package
 java -jar j2me-microemulator-launcher.jar
 ```
 
-### Step 2: Configure MicroEmulator
+### Step 2: Check the emulator
+
+The bundled `microemulator.jar` is set up as the default emulator on first run. To add another one:
+**⚙ Settings ▸ Emulators**.
+
+### Step 3: Add a game
+
+Click **+ Add game** at the top of the library, or drop `.jar`/`.jad` files on the window. The game
+appears in the library with a first profile.
+
+### Step 4: Run it
+
+Double-click the profile. A card appears in the workspace: *Starting…*, then the game screen. If start-up
+fails, the card shows the reason with **↻ Retry**.
 
 ```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│  1. Go to the "Emulators" tab                                               │
-│                                                                              │
-│  2. The default emulator (microemulator.jar) is auto-configured             │
-│                                                                              │
-│  3. To add more emulators, enter a name, browse for the JAR, click "Add"   │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
-
-### Step 3: Install a J2ME Application
-
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│  1. Go to "Applications" tab                                                │
-│                                                                              │
-│  2. Click "Install"                                                         │
-│                                                                              │
-│  3. Browse to a J2ME .jar or .jad file                                      │
-│                                                                              │
-│  4. App appears in grid with icon                                           │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
-
-### Step 4: Run an Emulator Instance
-
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│  1. Go to "Instances" tab                                                   │
-│                                                                              │
-│  2. Select an application from dropdown                                     │
-│                                                                              │
-│  3. Set number of instances (1-10)                                          │
-│                                                                              │
-│  4. Set display size (default: 240x320)                                     │
-│                                                                              │
-│  5. Click "Create Instances"                                                │
-│                                                                              │
-│  6. Emulator appears as new tab                                             │
-└─────────────────────────────────────────────────────────────────────────────┘
+┌──────────────────────┬──────────────────────────────────────────────────────┐
+│ + Add game  ▶ Run    │ ■ Stop all  ⇄ Sync input  Scale  Performance  ⚙      │
+│                      │ ┌──────────────┐ ┌──────────────┐                     │
+│ ▾ My Game            │ │ My Game · P1 │ │ My Game · P2 │   (one card per      │
+│    ● Profile 1       │ │  [ screen ]  │ │  [ screen ]  │    running profile)  │
+│      Profile 2       │ │ 1x ⇄  ⋯      │ │ 1x ⇄  ⋯      │                     │
+│    🔌 my-plugin.jar  │ └──────────────┘ └──────────────┘                     │
+│                      ├──────────────────────────────────────────────────────┤
+│                      │ Network │ Dev │ MCP log │ System                      │
+└──────────────────────┴──────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 🖥️ User Interface Overview
+## 🎮 Common Tasks
 
-### Main Window Layout
+### Several accounts of one game
 
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│  File   Settings   Help                                    [_] [□] [X]      │
-├─────────────────────────────────────────────────────────────────────────────┤
-│  Menu bar: Settings (language selection)                                     │
-│  ┌──────────────┬──────────┬───────────────┬────────────┬────────────┐      │
-│  │ Applications │ Emulators│   Instances   │ Instance 1 │ Instance 2 │      │
-│  └──────────────┴──────────┴───────────────┴────────────┴────────────┘      │
-│                                                                              │
-│  ┌─────────────────────────────────────────────────────────────────────────┐│
-│  │                                                                          ││
-│  │                         [ Tab Content Here ]                             ││
-│  │                                                                          ││
-│  └─────────────────────────────────────────────────────────────────────────┘│
-│                                                                              │
-│  ┌─────────────────────────────────────────────────────────────────────────┐│
-│  │  Status: Ready                                          CPU: 5%  RAM: 50M││
-│  └─────────────────────────────────────────────────────────────────────────┘│
-└─────────────────────────────────────────────────────────────────────────────┘
-```
+Right-click the game ▸ **New profile…** for each account, or **Run N clones…** to create and start
+numbered profiles at once. Every profile keeps its own save data, so logins never mix.
 
-### Applications Tab
+### One proxy per account
 
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│  Applications Tab                                                            │
-├─────────────────────────────────────────────────────────────────────────────┤
-│                                                                              │
-│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐                     │
-│  │  [Icon]  │  │  [Icon]  │  │  [Icon]  │  │  [Icon]  │                     │
-│  │          │  │          │  │          │  │          │                     │
-│  │  Game 1  │  │  Game 2  │  │  Chat    │  │  [+Add]  │                     │
-│  │  v1.0    │  │  v2.1    │  │  v1.5    │  │          │                     │
-│  └──────────┘  └──────────┘  └──────────┘  └──────────┘                     │
-│                                                                              │
-│  [Install]  [Remove]  [Refresh]                                             │
-└─────────────────────────────────────────────────────────────────────────────┘
+Right-click a profile ▸ **Edit…** ▸ Proxy (SOCKS5 or HTTP, optional user/password, **Test**). For
+clones, paste a proxy list in **Run N clones…**; each clone gets the next proxy.
 
-Right-click app → Context menu:
-  - Run (1 instance)
-  - Run multiple...
-  - Remove
-  - Show details
-```
+### Redirect a server address
 
-### Instances Tab
+Network tab ▸ *Connections*, select the connection ▸ **Redirect this…**. See [NETWORK.md](NETWORK.md).
 
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│  Instances Tab                                                               │
-├─────────────────────────────────────────────────────────────────────────────┤
-│                                                                              │
-│  Application: [Game 1            ▼]                                          │
-│                                                                              │
-│  Instances:   [1    ] [+] [-]                                                │
-│                                                                              │
-│  Display:     Width: [240  ]  Height: [320  ]                               │
-│               □ Full display mode                                            │
-│                                                                              │
-│  [Create Instances]    [Network Monitor]    [System Monitor]                │
-│                                                                              │
-├─────────────────────────────────────────────────────────────────────────────┤
-│  Running Instances:                                                          │
-│                                                                              │
-│  ┌─────────────────┬─────────────────┬─────────────────┐                    │
-│  │ Instance #1     │ Instance #2     │ Instance #3     │                    │
-│  │ Game 1          │ Game 1          │ Chat            │                    │
-│  │ State: RUNNING  │ State: RUNNING  │ State: RUNNING  │                    │
-│  │ [Stop] [Focus]  │ [Stop] [Focus]  │ [Stop] [Focus]  │                    │
-│  └─────────────────┴─────────────────┴─────────────────┘                    │
-│                                                                              │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
+### Capture packets
 
----
-
-## ⚡ Quick Actions
-
-### Run Single Instance
-
-1. Right-click app in Applications tab
-2. Select "Run"
-3. Emulator opens in new tab
-
-### Run Multiple Instances
-
-1. Right-click app in Applications tab
-2. Select "Run multiple..."
-3. Enter number (1-10)
-4. Each instance opens in separate tab
-
-### Monitor Network
-
-1. Click "Network Monitor" button in Instances tab
-2. View connection logs
-3. Add redirection rules
-4. Add proxy rules
-
-> **Note**: Packet capture must be enabled per-instance via the Actions menu first.
+Instance card ▸ ⋯ ▸ **Capture packets**, then the Network tab ▸ *Packets*.
 
 ---
 
@@ -203,7 +103,7 @@ Right-click app → Context menu:
 
 ### "MicroEmulator path not set"
 
-**Solution**: Go to the Emulators tab and ensure an emulator JAR is configured.
+**Solution**: Open **⚙ Settings ▸ Emulators** and make sure an emulator JAR is configured.
 
 ### "Class not found" when starting instance
 
@@ -217,16 +117,18 @@ Right-click app → Context menu:
 ### Instance won't start
 
 **Check**:
-1. Is the J2ME JAR file valid?
-2. Does the JAR contain a MIDlet class?
-3. Check console for error messages
+1. The reason on the instance card
+2. Is the J2ME JAR file valid?
+3. Does the JAR contain a MIDlet class?
+4. Check console for error messages
 
 ### Network rules not working
 
 **Check**:
 1. Is the rule enabled?
-2. Is instanceId set to -1 (all) or correct instance number?
-3. Does the host/port exactly match?
+2. Does *Applies to* include the game or profile?
+3. Does the host match (exact or `*` pattern) and the port (`0` = any)?
+4. Is an earlier rule matching first? Use *Where does it go?* under the rules to check.
 
 ---
 
@@ -237,13 +139,15 @@ After first run, the `data/` directory is created:
 ```
 data/
 ├── j2me_launcher.properties     # Settings
-├── j2me_apps.properties         # Installed apps
-├── network_rules.properties     # Network rules
-├── apps/                        # Copied JARs
-├── icons/                       # App icons
-├── rms/                         # Instance data
-│   ├── 1/                       # Instance #1
-│   └── 2/                       # Instance #2
+├── j2me_apps.properties         # Games
+├── emulators.properties         # Emulators
+├── profiles.json                # Profiles
+├── plugins.json                 # Plugins attached to games
+├── network_rules.properties     # Redirect rules
+├── apps/                        # Copied game JARs
+├── icons/                       # Game icons
+├── rms/<profile id>/            # Save data of each profile
+└── screenshots/
 ```
 
 ---
@@ -254,5 +158,5 @@ After installation:
 
 1. [CONFIGURATION.md](CONFIGURATION.md) - Detailed configuration options
 2. [NETWORK.md](NETWORK.md) - Network monitoring and proxy
-3. [INJECTION.md](INJECTION.md) - Java injection guide
+3. [INJECTION.md](INJECTION.md) - Plugins and script console
 4. [ARCHITECTURE.md](ARCHITECTURE.md) - Understanding the codebase

@@ -1,8 +1,10 @@
 package me.kitakeyos.j2me.domain.network.service;
 
 import me.kitakeyos.j2me.domain.network.model.ConnectionLog;
+import me.kitakeyos.j2me.domain.network.model.RouteContext;
 import me.kitakeyos.j2me.domain.network.model.SocketRoute;
 import me.kitakeyos.j2me.domain.network.model.SocketRule;
+import me.kitakeyos.j2me.domain.network.repository.RouteContextResolver;
 import me.kitakeyos.j2me.domain.network.repository.SocketOpener;
 
 import java.io.IOException;
@@ -14,36 +16,30 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Resolves an outbound connection through the rule pipeline, opens it, and
- * records the attempt.
- * <p>
- * The pipeline is derived from the rules themselves — groups are applied in
- * ascending order and the first match inside a group wins — so this class has
- * no knowledge of redirection or proxying specifically and does not change
- * when a rule type is added.
+ * Resolves an outbound connection through the rule pipeline and the
+ * profile's proxy, opens it, and records the attempt.
  */
 public class SocketConnector {
 
     private final NetworkRuleStore ruleStore;
     private final NetworkActivityLog activityLog;
     private final SocketOpener opener;
+    private final RouteContextResolver contexts;
 
-    public SocketConnector(NetworkRuleStore ruleStore, NetworkActivityLog activityLog, SocketOpener opener) {
+    public SocketConnector(NetworkRuleStore ruleStore, NetworkActivityLog activityLog, SocketOpener opener,
+            RouteContextResolver contexts) {
         this.ruleStore = ruleStore;
         this.activityLog = activityLog;
         this.opener = opener;
+        this.contexts = contexts;
     }
 
     /**
      * Open a connection for a MIDlet, applying every configured rule.
-     * <p>
      * The attempt is logged whether it succeeds or fails.
-     *
-     * @throws IOException if the connection cannot be established
      */
     public Socket connect(int instanceId, String host, int port) throws IOException {
         SocketRoute route = resolve(instanceId, host, port);
-
         boolean success = false;
         String errorMessage = null;
         try {
@@ -54,23 +50,31 @@ public class SocketConnector {
             errorMessage = e.getMessage();
             throw e;
         } finally {
-            activityLog.addConnectionLog(new ConnectionLog(
-                    instanceId, host, port,
-                    route.getTargetHost(), route.getTargetPort(),
-                    route.getProxyDescription(), success, errorMessage));
+            log(route, success, errorMessage);
         }
+    }
+
+    void log(SocketRoute route, boolean success, String errorMessage) {
+        activityLog.addConnectionLog(new ConnectionLog(
+                route.getInstanceId(), route.getProfileId(), route.getRequestedHost(), route.getRequestedPort(),
+                route.getTargetHost(), route.getTargetPort(),
+                route.getProxyDescription(), success, errorMessage));
     }
 
     /**
      * Run the rule pipeline over a fresh route without opening anything.
-     * Exposed for tests and for previewing what a connection would do.
      */
     public SocketRoute resolve(int instanceId, String host, int port) {
-        SocketRoute route = new SocketRoute(instanceId, host, port);
+        return resolve(instanceId, contexts.resolve(instanceId), host, port);
+    }
 
+    /**
+     * Preview what a connection from the given game/profile would do.
+     */
+    public SocketRoute resolve(int instanceId, RouteContext context, String host, int port) {
+        SocketRoute route = new SocketRoute(instanceId, context, host, port);
         List<SocketRule> ordered = new ArrayList<>(ruleStore.getRules());
-        ordered.sort(Comparator.comparingInt(SocketRule::order));
-
+        ordered.sort(Comparator.comparingInt(SocketRule::order)); // stable: list order within a group
         Set<String> settledGroups = new HashSet<>();
         for (SocketRule rule : ordered) {
             if (settledGroups.contains(rule.group())) {
@@ -81,6 +85,13 @@ public class SocketConnector {
                 settledGroups.add(rule.group());
             }
         }
+        if (context.getProxy() != null) {
+            route.useProxy(context.getProxy());
+        }
         return route;
+    }
+
+    SocketOpener opener() {
+        return opener;
     }
 }

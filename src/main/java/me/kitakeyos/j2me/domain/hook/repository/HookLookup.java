@@ -32,4 +32,11 @@ public interface HookLookup {
      * registered for {@link #ALL_INSTANCES} is the last fallback.
      */
     MethodInterceptor find(int instanceId, MethodSignature signature);
+
+    /**
+     * Should the class visitor rewrite this method? For {@link #ALL_INSTANCES}
+     * (MIDlet classes, whose instance is resolved at call time) true when any
+     * instance hooks it.
+     */
+    boolean isHooked(int instanceId, MethodSignature signature);
 }

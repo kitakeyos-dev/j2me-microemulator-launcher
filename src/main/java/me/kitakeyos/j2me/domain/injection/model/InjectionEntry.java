@@ -1,31 +1,23 @@
 package me.kitakeyos.j2me.domain.injection.model;
 
 /**
- * Interface for Java injection entry points.
- * Developers implement this interface in their own project,
- * build a JAR, and import it into the launcher to execute
- * against running emulator instances.
+ * Code a plugin runs inside a running game instance.
+ * <p>
+ * Implement it in a plugin JAR (and give the class a public no-argument
+ * constructor); every implementation shows up under the game's plugin and in
+ * the instance's "Run" menu. It runs on a thread of the instance, so it is
+ * stopped with the instance and slowed or sped up with it.
  *
- * Example usage:
  * <pre>
- * public class MyScript implements InjectionEntry {
- *     @Override
- *     public void execute(ClassLoader appClassLoader, InjectionLogger logger) {
- *         logger.info("Starting...");
- *         Class<?> cls = appClassLoader.loadClass("com.game.MainCanvas");
- *         logger.success("Class loaded!");
+ * public class ShowScore implements InjectionEntry {
+ *     public void execute(InjectionContext ctx) throws Exception {
+ *         Object canvas = ctx.get("GameCanvas", "instance");
+ *         ctx.log().info("score = " + ctx.get(canvas, "score"));
  *     }
  * }
  * </pre>
  */
 public interface InjectionEntry {
 
-    /**
-     * Execute this injection against an emulator instance's ClassLoader.
-     *
-     * @param appClassLoader The MIDlet's ClassLoader from the running instance.
-     *                       Use this to load and interact with MIDlet classes.
-     * @param logger         Logger for outputting messages to the UI.
-     */
-    void execute(ClassLoader appClassLoader, InjectionLogger logger);
+    void execute(InjectionContext ctx) throws Exception;
 }

@@ -2,6 +2,7 @@ package me.kitakeyos.j2me.infrastructure.classloader;
 
 import me.kitakeyos.j2me.infrastructure.bytecode.ByteCodeHelper;
 import me.kitakeyos.j2me.infrastructure.hook.HookDispatcher;
+import me.kitakeyos.j2me.infrastructure.hook.InMemoryHookRegistry;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -181,7 +182,8 @@ public class EmulatorClassLoader extends URLClassLoader {
         // Try to load from shared RAM cache first
         String cacheKey = cacheKeyPrefix + name;
         byte[] cachedBytes = sharedBytecodeCache.get(cacheKey);
-        if (cachedBytes != null) {
+        // A cached copy is unhooked: not usable when this instance hooks something
+        if (cachedBytes != null && !InMemoryHookRegistry.getInstance().hasAnyHooks(instanceId)) {
             return defineClass(name, cachedBytes, 0, cachedBytes.length);
         }
 

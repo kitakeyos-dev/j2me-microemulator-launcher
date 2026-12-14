@@ -36,6 +36,8 @@ import java.io.File;
 import java.io.IOException;
 import java.io.Serializable;
 import java.net.Socket;
+import java.net.URL;
+import java.net.URLConnection;
 import java.nio.file.Paths;
 
 /**
@@ -69,18 +71,25 @@ public final class SystemCallHandler implements Serializable {
     public static void exit(int instanceId, int status) {
         EmulatorInstance emulatorInstance = EmulatorRuntime.lookup().findInstance(instanceId);
         if (emulatorInstance != null) {
-
-            // Remove from running instances tab and shutdown
-            javax.swing.SwingUtilities.invokeLater(() -> {
-                EmulatorRuntime.tabs().removeInstanceTab(emulatorInstance);
-                // Shutdown the instance and release all resources
-                emulatorInstance.shutdown();
-            });
+            // Stops it off this game thread and takes it off screen
+            EmulatorRuntime.tabs().removeInstanceTab(emulatorInstance);
         }
     }
 
+    /**
+     * MicroEmulator's home (RMS record stores live here). Each profile has its
+     * own folder, so a profile keeps its save data whatever instance number it runs as.
+     */
     public static File initMEHomePath(int instanceId) {
-        return Paths.get(ApplicationConfig.DATA_DIR, ApplicationConfig.RMS_DIR, String.valueOf(instanceId)).toFile();
+        EmulatorInstance instance = EmulatorRuntime.lookup().findInstance(instanceId);
+        if (instance != null && instance.getDataDirectory() != null) {
+            return instance.getDataDirectory();
+        }
+        return Paths.get(ApplicationConfig.DATA_DIR, ApplicationConfig.RMS_DIR, "instance-" + instanceId).toFile();
+    }
+
+    public static URLConnection openUrlConnection(URL url, int instanceId) throws IOException {
+        return NetworkService.getInstance().openUrlConnection(instanceId, url);
     }
 
     public static Socket createSocket(int instanceId, String host, int port) throws IOException {

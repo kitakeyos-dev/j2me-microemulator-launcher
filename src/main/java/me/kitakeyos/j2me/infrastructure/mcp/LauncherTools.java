@@ -7,6 +7,7 @@ import me.kitakeyos.j2me.domain.emulator.service.EmulatorRuntime;
 import me.kitakeyos.j2me.domain.network.model.ConnectionLog;
 import me.kitakeyos.j2me.domain.network.model.PacketLog;
 import me.kitakeyos.j2me.domain.network.service.NetworkService;
+import me.kitakeyos.j2me.infrastructure.injection.ScriptRunner;
 import me.kitakeyos.j2me.infrastructure.mcp.McpTool.ToolException;
 
 import javax.imageio.ImageIO;
@@ -49,8 +50,8 @@ public final class LauncherTools {
         List<McpTool> tools = new ArrayList<>();
 
         tools.add(new McpTool("list_instances",
-                "List running emulator instances with their id, state, MIDlet JAR, display size, speed and "
-                        + "packet-capture flag. Instance ids are required by every other tool.",
+                "List running emulator instances with their id, game and profile name, state, MIDlet JAR, "
+                        + "display size, speed and packet-capture flag. Instance ids are required by every other tool.",
                 "{\"type\":\"object\",\"properties\":{}}",
                 args -> listInstances()));
 
@@ -76,10 +77,13 @@ public final class LauncherTools {
                 args -> describeClass(McpTool.requireInt(args, "instanceId"),
                         McpTool.requireString(args, "className"), McpTool.optBool(args, "staticValues", true))));
 
+        // Only advertised when it can work: compiling needs a JDK
+        if (ScriptRunner.isCompilerAvailable()) {
         tools.add(new McpTool("run_script",
                 "Compile and run Java code inside a running instance (same JVM as the game). "
-                        + "Default form is a method BODY with these in scope: app (MIDlet ClassLoader), "
-                        + "log (log.info/success/warn/error), print(o), cls(name), get(target, field), "
+                        + "Default form is a method BODY with these in scope: ctx (InjectionContext), "
+                        + "app (MIDlet ClassLoader), log (log.info/success/warn/error), print(o), cls(name), "
+                        + "get(target, field), stopped() (true once the user stops it), "
                         + "set(target, field, value), call(target, method, args...), fields(target). "
                         + "target = an object, a Class, or a class-name String (for statics); private members "
                         + "and superclasses are handled. Game classes (also default-package) and the MIDP API "
@@ -102,6 +106,7 @@ public final class LauncherTools {
                         return McpTool.error(e.getMessage());
                     }
                 }));
+        }
 
         tools.add(new McpTool("screenshot",
                 "Capture the current screen of an instance as a PNG image. Coordinates in this image "
@@ -198,6 +203,8 @@ public final class LauncherTools {
         for (EmulatorInstance i : EmulatorRuntime.lookup().getRunningInstances()) {
             JsonObject o = new JsonObject();
             o.addProperty("instanceId", i.getInstanceId());
+            o.addProperty("game", i.getAppName());
+            o.addProperty("profile", i.getProfileName());
             o.addProperty("state", String.valueOf(i.getState()));
             o.addProperty("midletJar", i.getJ2meFilePath());
             o.addProperty("microemulatorJar", i.getMicroemulatorPath());
@@ -209,7 +216,7 @@ public final class LauncherTools {
             arr.add(o);
         }
         if (arr.size() == 0) {
-            return McpTool.text("No running instances. Start one from the launcher's Instances tab.");
+            return McpTool.text("No running instances. Start a profile from the launcher's library.");
         }
         return McpTool.json(arr);
     }

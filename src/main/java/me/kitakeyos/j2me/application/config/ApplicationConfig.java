@@ -180,18 +180,22 @@ public class ApplicationConfig {
     public synchronized String getMcpToken() {
         String token = properties.getProperty(MCP_TOKEN_KEY);
         if (token == null || token.length() < 32) {
-            token = regenerateMcpToken();
+            token = newMcpToken();
+            setMcpToken(token);
+            saveConfiguration();
         }
         return token;
     }
 
-    public synchronized String regenerateMcpToken() {
+    /** A fresh random token; not stored until {@link #setMcpToken}. */
+    public static String newMcpToken() {
         byte[] bytes = new byte[24];
         new java.security.SecureRandom().nextBytes(bytes);
-        String token = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    public synchronized void setMcpToken(String token) {
         properties.setProperty(MCP_TOKEN_KEY, token);
-        saveConfiguration();
-        return token;
     }
 
     /**

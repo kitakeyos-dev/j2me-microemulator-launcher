@@ -16,14 +16,16 @@ public class ConnectionLog {
     private final String actualHost;
     private final int actualPort;
     private final String proxyInfo; // null if no proxy
+    private final String profileId; // null outside a profile
     private final LocalDateTime timestamp;
     private final boolean success;
     private final String errorMessage;
 
-    public ConnectionLog(int instanceId, String originalHost, int originalPort,
+    public ConnectionLog(int instanceId, String profileId, String originalHost, int originalPort,
             String actualHost, int actualPort, String proxyInfo,
             boolean success, String errorMessage) {
         this.instanceId = instanceId;
+        this.profileId = profileId;
         this.originalHost = originalHost;
         this.originalPort = originalPort;
         this.actualHost = actualHost;
@@ -52,6 +54,11 @@ public class ConnectionLog {
 
     public int getActualPort() {
         return actualPort;
+    }
+
+    /** The profile that connected; instance IDs are reused, profiles are not. */
+    public String getProfileId() {
+        return profileId;
     }
 
     public String getProxyInfo() {
