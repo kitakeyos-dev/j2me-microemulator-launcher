@@ -1,5 +1,6 @@
 package me.kitakeyos.j2me.presentation.workspace;
 
+import me.kitakeyos.j2me.presentation.common.component.Icons;
 import me.kitakeyos.j2me.application.AppContext;
 import me.kitakeyos.j2me.application.emulator.LaunchService;
 import me.kitakeyos.j2me.domain.emulator.model.EmulatorInstance;
@@ -32,7 +33,8 @@ public class WorkspacePanel extends JPanel implements LaunchService.Listener {
     private final BiConsumer<EmulatorInstance, EntryRef> runEntry;
     private final ScrollablePanel cards = new ScrollablePanel(new WrapLayout(FlowLayout.LEFT, 10, 10));
     private final JLabel empty = new JLabel(Messages.get("ws.empty"), SwingConstants.CENTER);
-    private final JToggleButton syncButton = new JToggleButton(Messages.get("ws.sync"));
+    private final JToggleButton syncButton =
+            Icons.on(new JToggleButton(Messages.get("ws.sync")), Icons.sync(Theme.text()));
     /** Profiles to start again once their instance has stopped. */
     private final Set<String> restarting = new HashSet<>();
     private boolean graphicsOff;
@@ -44,7 +46,7 @@ public class WorkspacePanel extends JPanel implements LaunchService.Listener {
         this.statusBar = statusBar;
         this.runEntry = runEntry;
 
-        JButton stopAll = new JButton(Messages.get("ws.stopAll"));
+        JButton stopAll = Icons.on(new JButton(Messages.get("ws.stopAll")), Icons.stop(Theme.ERROR));
         stopAll.addActionListener(e -> stopAll());
 
         syncButton.setToolTipText(Messages.get("ws.sync.tooltip"));
@@ -53,10 +55,11 @@ public class WorkspacePanel extends JPanel implements LaunchService.Listener {
         scale.setToolTipText(Messages.get("ws.scaleInput.tooltip"));
         scale.addActionListener(e -> ctx.instances.setInputScaleBySize(scale.isSelected()));
 
-        JButton performance = new JButton(Messages.get("ws.performance") + " ▾");
+        JButton performance = Icons.on(new JButton(Messages.get("ws.performance")), Icons.dropDown(Theme.text()));
+        performance.setHorizontalTextPosition(SwingConstants.LEADING); // chevron after the text
         performance.addActionListener(e -> performancePopup().show(performance, 0, performance.getHeight()));
 
-        JButton settings = new JButton(Messages.get("ws.settings"));
+        JButton settings = Icons.on(new JButton(Messages.get("ws.settings")), Icons.gear(Theme.text()));
         settings.addActionListener(e -> openSettings.run());
 
         JPanel toolbar = new JPanel(new BorderLayout());

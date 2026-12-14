@@ -9,6 +9,7 @@ import me.kitakeyos.j2me.domain.network.model.ProxySettings;
 import me.kitakeyos.j2me.domain.plugin.model.Plugin;
 import me.kitakeyos.j2me.domain.plugin.model.PluginDetails;
 import me.kitakeyos.j2me.domain.profile.model.Profile;
+import me.kitakeyos.j2me.presentation.common.component.Icons;
 import me.kitakeyos.j2me.presentation.common.component.StatusBar;
 import me.kitakeyos.j2me.presentation.common.component.Theme;
 import me.kitakeyos.j2me.presentation.common.component.ToastNotification;
@@ -45,7 +46,7 @@ public class LibraryPanel extends JPanel implements LaunchService.Listener {
     private final DefaultTreeModel model = new DefaultTreeModel(root);
     private final JTree tree = new JTree(model);
     private final JButton addButton = new JButton(Messages.get("lib.add"));
-    private final JButton runButton = new JButton(Messages.get("lib.run"));
+    private final JButton runButton = Icons.on(new JButton(Messages.get("lib.run")), Icons.play(Theme.OK));
     private final Map<String, Icon> icons = new HashMap<>();
 
     public LibraryPanel(AppContext ctx, StatusBar statusBar) {
@@ -78,7 +79,10 @@ public class LibraryPanel extends JPanel implements LaunchService.Listener {
 
             @Override
             public void mouseClicked(MouseEvent e) {
-                if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
+                Profile target = actionAt(e);
+                if (target != null) {
+                    toggle(target);
+                } else if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
                     runSelected();
                 }
             }
@@ -216,26 +220,38 @@ public class LibraryPanel extends JPanel implements LaunchService.Listener {
         return ctx.apps.getApplicationById(appId);
     }
 
-    // ===== Launch events: the running dot =====
+    // ===== Launch events: the running state of a profile row =====
+
+    /** Re-measure the profile's row: its text and button change, so repaint() alone would clip it. */
+    private void profileChanged(String profileId) {
+        java.util.Enumeration<?> e = root.depthFirstEnumeration();
+        while (e.hasMoreElements()) {
+            DefaultMutableTreeNode node = (DefaultMutableTreeNode) e.nextElement();
+            Object o = node.getUserObject();
+            if (o instanceof Profile && ((Profile) o).getId().equals(profileId)) {
+                model.nodeChanged(node);
+            }
+        }
+    }
 
     @Override
     public void onStarting(EmulatorInstance instance) {
-        tree.repaint();
+        profileChanged(instance.getProfileId());
     }
 
     @Override
     public void onStarted(EmulatorInstance instance) {
-        tree.repaint();
+        profileChanged(instance.getProfileId());
     }
 
     @Override
     public void onFailed(EmulatorInstance instance, String message) {
-        tree.repaint();
+        profileChanged(instance.getProfileId());
     }
 
     @Override
     public void onStopped(EmulatorInstance instance) {
-        tree.repaint();
+        profileChanged(instance.getProfileId());
     }
 
     // ===== Actions =====
@@ -248,6 +264,31 @@ public class LibraryPanel extends JPanel implements LaunchService.Listener {
         }
         Profile profile = selectedProfileOrDefault();
         if (profile != null) {
+            run(profile);
+        }
+    }
+
+    private static final int ACTION_WIDTH = 22;
+
+    /** The profile whose ▶/■ button is under the mouse, if any. */
+    private Profile actionAt(MouseEvent e) {
+        if (!SwingUtilities.isLeftMouseButton(e) || e.getClickCount() != 1) {
+            return null;
+        }
+        TreePath path = tree.getPathForLocation(e.getX(), e.getY());
+        if (path == null) {
+            return null;
+        }
+        Object o = ((DefaultMutableTreeNode) path.getLastPathComponent()).getUserObject();
+        Rectangle r = tree.getPathBounds(path);
+        return o instanceof Profile && r != null && e.getX() >= r.x + r.width - ACTION_WIDTH ? (Profile) o : null;
+    }
+
+    private void toggle(Profile profile) {
+        EmulatorInstance running = ctx.instances.findByProfile(profile.getId());
+        if (running != null) {
+            ctx.launcher.stop(running);
+        } else {
             run(profile);
         }
     }
@@ -595,6 +636,22 @@ public class LibraryPanel extends JPanel implements LaunchService.Listener {
     }
 
     private final class Renderer extends DefaultTreeCellRenderer {
+        /** Profile rows: the label, then a ▶/■ button at the right end (hit-tested in {@link #actionAt}). */
+        private final JPanel profileRow = new JPanel(new BorderLayout(6, 0)) {
+            @Override
+            public String getToolTipText(MouseEvent e) {
+                return e.getX() >= getWidth() - ACTION_WIDTH ? actionTip : Renderer.this.getToolTipText();
+            }
+        };
+        private final JLabel action = new JLabel();
+        private String actionTip;
+
+        Renderer() {
+            profileRow.setOpaque(false);
+            action.setPreferredSize(new Dimension(ACTION_WIDTH, Icons.SIZE));
+            action.setHorizontalAlignment(SwingConstants.CENTER);
+        }
+
         @Override
         public Component getTreeCellRendererComponent(JTree tree, Object value, boolean sel, boolean expanded,
                 boolean leaf, int row, boolean hasFocus) {
@@ -609,22 +666,29 @@ public class LibraryPanel extends JPanel implements LaunchService.Listener {
             } else if (o instanceof Profile) {
                 Profile p = (Profile) o;
                 EmulatorInstance running = ctx.instances.findByProfile(p.getId());
-                String state = running == null ? "" : running.getState() == EmulatorInstance.InstanceState.RUNNING
-                        ? "  ● " + Messages.get("lib.running") : "  ○ " + Messages.get("lib.starting");
-                setText(p.getName() + state);
-                setIcon(null);
+                boolean up = running != null && running.getState() == EmulatorInstance.InstanceState.RUNNING;
+                setText(p.getName() + (running == null ? ""
+                        : "  " + Messages.get(up ? "lib.running" : "lib.starting")));
+                setIcon(Icons.profile(running != null ? Theme.OK : Theme.muted()));
                 if (running != null && !sel) {
                     setForeground(Theme.OK);
                 }
                 setToolTipText(p.getDisplayWidth() + "×" + p.getDisplayHeight()
                         + (p.getProxy() != null ? " · " + p.getProxy().describe() : ""));
+                action.setIcon(running != null ? Icons.stop(Theme.ERROR) : Icons.play(Theme.OK));
+                actionTip = Messages.get(running != null ? "lib.profile.stop" : "lib.profile.run");
+                profileRow.removeAll();
+                profileRow.add(this, BorderLayout.CENTER);
+                profileRow.add(action, BorderLayout.EAST);
+                return profileRow;
             } else if (o instanceof Plugin) {
                 Plugin p = (Plugin) o;
                 PluginDetails d = ctx.plugins.details(p.getId());
-                setText("◇ " + p.getName() + (p.isEnabled() ? "" : "  (" + Messages.get("lib.plugin.off") + ")"));
-                setIcon(null);
+                setText(p.getName() + (p.isEnabled() ? "" : "  (" + Messages.get("lib.plugin.off") + ")"));
+                Color color = d.error != null ? Theme.ERROR : p.isEnabled() ? Theme.text() : Theme.muted();
+                setIcon(Icons.plugin(color));
                 if (!sel) {
-                    setForeground(d.error != null ? Theme.ERROR : p.isEnabled() ? Theme.text() : Theme.muted());
+                    setForeground(color);
                 }
                 setToolTipText(d.error != null ? d.error
                         : Messages.get("lib.plugin.summary", d.entries.size(), d.hooks.size()));

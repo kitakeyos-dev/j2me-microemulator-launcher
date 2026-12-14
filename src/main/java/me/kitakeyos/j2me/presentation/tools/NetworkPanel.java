@@ -1,5 +1,6 @@
 package me.kitakeyos.j2me.presentation.tools;
 
+import me.kitakeyos.j2me.presentation.common.component.Icons;
 import me.kitakeyos.j2me.application.AppContext;
 import me.kitakeyos.j2me.domain.application.model.J2meApplication;
 import me.kitakeyos.j2me.domain.emulator.model.EmulatorInstance;
@@ -338,10 +339,10 @@ public class NetworkPanel extends JPanel {
                 ctx.network.removeRedirectionRule(rule);
             }
         });
-        JButton up = new JButton("▲");
+        JButton up = Icons.on(new JButton(), Icons.arrowUp(Theme.text()));
         up.setToolTipText(Messages.get("net.rules.up"));
         up.addActionListener(e -> move(-1));
-        JButton down = new JButton("▼");
+        JButton down = Icons.on(new JButton(), Icons.arrowDown(Theme.text()));
         down.setToolTipText(Messages.get("net.rules.down"));
         down.addActionListener(e -> move(1));
         JLabel note = new JLabel(Messages.get("net.rules.note"));
@@ -422,7 +423,8 @@ public class NetworkPanel extends JPanel {
         JComboBox<Scope> scope = new JComboBox<>(scopes(true).toArray(new Scope[0]));
         for (int i = 0; i < scope.getItemCount(); i++) {
             Scope s = scope.getItemAt(i);
-            if (Objects.equals(s.appId, rule.getScopeAppId()) && Objects.equals(s.profileId, rule.getScopeProfileId())) {
+            if (Objects.equals(s.appId, rule.getScopeAppId())
+                    && Objects.equals(s.profileId, rule.getScopeProfileId())) {
                 scope.setSelectedIndex(i);
             }
         }

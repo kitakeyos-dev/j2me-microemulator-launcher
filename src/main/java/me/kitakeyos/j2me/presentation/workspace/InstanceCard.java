@@ -7,6 +7,7 @@ import me.kitakeyos.j2me.domain.network.model.ConnectionLog;
 import me.kitakeyos.j2me.domain.network.model.ProxySettings;
 import me.kitakeyos.j2me.domain.plugin.model.EntryRef;
 import me.kitakeyos.j2me.domain.profile.model.Profile;
+import me.kitakeyos.j2me.presentation.common.component.Icons;
 import me.kitakeyos.j2me.presentation.common.component.Theme;
 import me.kitakeyos.j2me.presentation.common.component.ToastNotification;
 import me.kitakeyos.j2me.presentation.common.dialog.MessageDialog;
@@ -38,9 +39,9 @@ class InstanceCard extends JPanel {
     private final JPanel header = new JPanel(new BorderLayout(6, 0));
     private final JLabel title = new JLabel();
     private final JLabel status = new JLabel();
-    private final JToggleButton sync = new JToggleButton("⇄");
+    private final JToggleButton sync = Icons.on(new JToggleButton(), Icons.sync(Theme.text()));
     private final JComboBox<Double> speed;
-    private final JButton more = new JButton("⋯");
+    private final JButton more = Icons.on(new JButton(), Icons.more(Theme.text()));
     private final JPanel restartHint = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
     private final JPanel body = new JPanel(new GridBagLayout());
 
@@ -81,7 +82,7 @@ class InstanceCard extends JPanel {
 
         JLabel hint = new JLabel(Messages.get("card.restartHint"));
         hint.setForeground(Theme.WARN);
-        JButton restart = new JButton(Messages.get("card.restart"));
+        JButton restart = Icons.on(new JButton(Messages.get("card.restart")), Icons.retry(Theme.text()));
         restart.addActionListener(e -> workspace.restart(instance));
         restartHint.add(hint);
         restartHint.add(restart);
@@ -100,7 +101,7 @@ class InstanceCard extends JPanel {
 
     private void showStarting() {
         setRunningControls(false);
-        status.setText(Messages.get("card.starting"));
+        status.setText(Messages.get("card.starting")); status.setIcon(null);
         status.setForeground(Theme.muted());
         JLabel wait = new JLabel(Messages.get("card.starting"), SwingConstants.CENTER);
         wait.setForeground(Theme.muted());
@@ -119,13 +120,13 @@ class InstanceCard extends JPanel {
 
     void showError(String message) {
         setRunningControls(false);
-        status.setText(Messages.get("card.failed"));
+        status.setText(Messages.get("card.failed")); status.setIcon(null);
         status.setForeground(Theme.ERROR);
 
         JLabel text = new JLabel("<html><body style='width:" + Math.max(160, instance.getDisplayWidth() - 40)
                 + "px'>" + escape(message) + "</body></html>");
         text.setForeground(Theme.ERROR);
-        JButton retry = new JButton(Messages.get("card.retry"));
+        JButton retry = Icons.on(new JButton(Messages.get("card.retry")), Icons.retry(Theme.text()));
         retry.addActionListener(e -> workspace.retry(this));
         JButton close = new JButton(Messages.get("card.close"));
         close.addActionListener(e -> workspace.removeCard(this));
@@ -192,15 +193,18 @@ class InstanceCard extends JPanel {
             last = null; // an earlier instance that had this ID
         }
         if (last == null) {
-            status.setText("● " + Messages.get("card.running") + " · " + route);
+            status.setText(Messages.get("card.running") + " · " + route);
+            status.setIcon(Icons.dot(Theme.OK));
             status.setForeground(Theme.OK);
             status.setToolTipText(null);
         } else if (last.isSuccess()) {
-            status.setText("● " + route + " ✓");
+            status.setText(route);
+            status.setIcon(Icons.check(Theme.OK));
             status.setForeground(Theme.OK);
             status.setToolTipText(last.getOriginalHost() + ":" + last.getOriginalPort());
         } else {
-            status.setText("● " + route + " ✖");
+            status.setText(route);
+            status.setIcon(Icons.cross(Theme.ERROR));
             status.setForeground(Theme.ERROR);
             status.setToolTipText(last.getOriginalHost() + ":" + last.getOriginalPort() + " — "
                     + last.getErrorMessage());
@@ -288,7 +292,7 @@ class InstanceCard extends JPanel {
         JMenuItem stop = new JMenuItem(Messages.get("card.menu.stop"));
         stop.addActionListener(e -> {
             setRunningControls(false);
-            status.setText(Messages.get("card.stopping"));
+            status.setText(Messages.get("card.stopping")); status.setIcon(null);
             status.setForeground(Theme.muted());
             ctx.launcher.stop(instance);
         });

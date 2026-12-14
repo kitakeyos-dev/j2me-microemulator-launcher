@@ -1,5 +1,6 @@
 package me.kitakeyos.j2me.presentation.tools;
 
+import me.kitakeyos.j2me.presentation.common.component.Icons;
 import me.kitakeyos.j2me.application.AppContext;
 import me.kitakeyos.j2me.application.emulator.LaunchService;
 import me.kitakeyos.j2me.domain.emulator.model.EmulatorInstance;
@@ -25,7 +26,7 @@ public class DevPanel extends JPanel implements LaunchService.Listener {
     private final AppContext ctx;
     private final JComboBox<EmulatorInstance> target = new JComboBox<>();
     private final JComboBox<EntryRef> entries = new JComboBox<>();
-    private final JButton runEntry = new JButton(Messages.get("dev.runEntry"));
+    private final JButton runEntry = Icons.on(new JButton(Messages.get("dev.runEntry")), Icons.play(Theme.OK));
     private final DefaultListModel<Execution> running = new DefaultListModel<>();
     private final JList<Execution> runningList = new JList<>(running);
     private final JComboBox<Object> logFilter = new JComboBox<>();
@@ -83,7 +84,7 @@ public class DevPanel extends JPanel implements LaunchService.Listener {
         editor.setFont(new Font(Font.MONOSPACED, Font.PLAIN, editor.getFont().getSize()));
         editor.setTabSize(4);
         editor.setText("// " + Messages.get("dev.console.example") + "\nreturn fields(\"GameCanvas\");");
-        JButton run = new JButton(Messages.get("dev.console.run"));
+        JButton run = Icons.on(new JButton(Messages.get("dev.console.run")), Icons.play(Theme.OK));
         run.setToolTipText(Messages.get("dev.console.run.tooltip"));
         run.addActionListener(e -> runScript());
         editor.getInputMap().put(KeyStroke.getKeyStroke("control ENTER"), "run");
@@ -125,7 +126,7 @@ public class DevPanel extends JPanel implements LaunchService.Listener {
             lines.clear();
             renderLog();
         });
-        JButton stop = new JButton(Messages.get("dev.stop"));
+        JButton stop = Icons.on(new JButton(Messages.get("dev.stop")), Icons.stop(Theme.ERROR));
         stop.addActionListener(e -> {
             for (Execution x : runningList.getSelectedValuesList()) {
                 x.handle.stop();
