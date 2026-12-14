@@ -71,6 +71,7 @@ public class ClassPreprocessor {
 			me.kitakeyos.j2me.infrastructure.bytecode.ModificationTracker tracker = new me.kitakeyos.j2me.infrastructure.bytecode.ModificationTracker();
 			// Chain: reader → HookClassVisitor → MicroEmuPreprocessorVisitor → InstrumentationClassVisitor → PaintThrottleClassVisitor → writer
 			ClassVisitor cv = new PaintThrottleClassVisitor(cw, tracker);
+			cv = new me.kitakeyos.j2me.infrastructure.bytecode.MediaPlayerTrackingVisitor(cv, tracker);
 			cv = new InstrumentationClassVisitor(cv, instanceId, tracker);
 			cv = new me.kitakeyos.j2me.infrastructure.bytecode.MicroEmuPreprocessorVisitor(cv, tracker);
 

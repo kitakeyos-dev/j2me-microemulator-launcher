@@ -18,6 +18,8 @@ public final class MidletHookHelper {
     }
 
     public static ClassVisitor wrap(ClassVisitor cv) {
+        // Always: lets a stopped instance's game threads be killed at their next sleep/wait/yield
+        cv = new ThreadControlVisitor(cv);
         HookLookup lookup = InMemoryHookRegistry.getInstance();
         if (lookup.hasAnyHooks(HookLookup.ALL_INSTANCES)) {
             ModificationTracker tracker = new ModificationTracker();

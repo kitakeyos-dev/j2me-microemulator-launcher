@@ -20,6 +20,9 @@ public class XThread extends Thread implements SpeedAdjustable {
     public static final char SPEED_MARKER = '\u0001';
 
     private final int instanceId;
+    // Kill switch: set when the instance shuts down, checked by ThreadControl at every sleep/wait/yield
+    private volatile boolean terminated;
+    private boolean deathDelivered; // only touched by this thread
     // Base (user-visible) thread name, without the encoded speed suffix.
     private volatile String baseName;
     private volatile double speedMultiplier = 1.0;
@@ -43,7 +46,22 @@ public class XThread extends Thread implements SpeedAdjustable {
     private void initSpeedFromService() {
         this.speedMultiplier = SpeedService.getInstance().getSpeedMultiplier(instanceId);
         applyEncodedName();
+        setUncaughtExceptionHandler(QUIET_ON_TERMINATE);
     }
+
+    /** Dying by the kill switch is expected; anything else is reported as usual. */
+    private static final UncaughtExceptionHandler QUIET_ON_TERMINATE = (t, e) -> {
+        if (e instanceof InstanceTerminatedError) {
+            logger.fine("Thread " + t.getName() + " terminated with its instance");
+            return;
+        }
+        UncaughtExceptionHandler fallback = Thread.getDefaultUncaughtExceptionHandler();
+        if (fallback != null) {
+            fallback.uncaughtException(t, e);
+        } else {
+            t.getThreadGroup().uncaughtException(t, e);
+        }
+    };
 
     /**
      * Reached from instrumented MIDlet bytecode, so the owning instance has to
@@ -60,6 +78,38 @@ public class XThread extends Thread implements SpeedAdjustable {
 
     public int getInstanceId() {
         return instanceId;
+    }
+
+    /**
+     * Mark this thread for death and wake it. Thread.stop() no longer exists (JDK 20+), so the thread dies
+     * at its next sleep/wait/yield instead; see {@link #checkTerminated()}.
+     */
+    public void terminate() {
+        terminated = true;
+        interrupt();
+    }
+
+    public boolean isTerminated() {
+        return terminated;
+    }
+
+    /**
+     * Called on this thread by ThreadControl. The first time after {@link #terminate()} it throws
+     * {@link InstanceTerminatedError}, which unwinds the game loop and ends the thread. If the game swallows
+     * it (catch Throwable inside its loop) the thread is parked forever instead, so it can never spin.
+     */
+    void checkTerminated() {
+        if (!terminated || Thread.currentThread() != this) {
+            return;
+        }
+        if (!deathDelivered) {
+            deathDelivered = true;
+            throw new InstanceTerminatedError();
+        }
+        for (;;) {
+            Thread.interrupted(); // a pending interrupt would make park() return immediately
+            java.util.concurrent.locks.LockSupport.park(this);
+        }
     }
 
     @Override

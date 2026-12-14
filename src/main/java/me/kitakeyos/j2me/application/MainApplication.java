@@ -28,6 +28,8 @@ import me.kitakeyos.j2me.domain.speed.service.SpeedService;
 import me.kitakeyos.j2me.infrastructure.emulator.cleanup.BytecodeCacheEvictionStep;
 import me.kitakeyos.j2me.infrastructure.emulator.cleanup.ClassLoaderCleanupStep;
 import me.kitakeyos.j2me.infrastructure.emulator.cleanup.HookStateCleanupStep;
+import me.kitakeyos.j2me.infrastructure.emulator.cleanup.MediaCleanupStep;
+import me.kitakeyos.j2me.infrastructure.emulator.cleanup.ThreadTerminationStep;
 import me.kitakeyos.j2me.infrastructure.emulator.cleanup.TransformedJarCleanupStep;
 import me.kitakeyos.j2me.infrastructure.hook.HookJarLoader;
 import me.kitakeyos.j2me.infrastructure.hook.InMemoryHookRegistry;
@@ -176,6 +178,10 @@ public class MainApplication extends JFrame {
         steps.add(new GraphicsCleanupStep(GraphicsOptimizationService.getInstance()));
         steps.add(new SpeedCleanupStep(SpeedService.getInstance()));
         steps.add(new EmulatorExitStep());
+        // After the game's own destroyApp (which may close players itself), before threads are stopped
+        steps.add(new MediaCleanupStep());
+        // Kill switch before ResourceCleanupStep's interrupt+join, so woken game threads die
+        steps.add(new ThreadTerminationStep());
         steps.add(new ResourceCleanupStep());
         steps.add(new ClassLoaderCleanupStep());
         steps.add(new TransformedJarCleanupStep());
