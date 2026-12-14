@@ -39,6 +39,12 @@ J2ME MicroEmulator Launcher is a powerful desktop application that enables runni
 - Hot-reload support for rapid development
 - See [docs/INJECTION.md](docs/INJECTION.md) for full guide
 
+### 🤖 AI Integration (MCP)
+- Embedded MCP server lets AI clients (e.g. Claude Code) inspect and script running games
+- Compile & run Java inside an instance, screenshots, key/tap input, packet capture
+- Off by default, localhost-only, token-protected
+- See [docs/MCP.md](docs/MCP.md) for setup and tools
+
 ### ⚡ Performance
 - Bytecode caching for instant subsequent startups
 - Smart memory management with proper cleanup

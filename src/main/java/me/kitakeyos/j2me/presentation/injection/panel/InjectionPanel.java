@@ -314,6 +314,13 @@ public class InjectionPanel extends BaseTabPanel {
         statusBar.setInfo(Messages.get("inj.hooks.cleared"));
     }
 
+    /**
+     * Log a line from outside the panel (e.g. MCP tool calls). Thread-safe.
+     */
+    public void appendExternalLog(String line) {
+        appendLog(line);
+    }
+
     private void appendLog(String line) {
         SwingUtilities.invokeLater(() -> {
             logTextArea.append(line + "\n");

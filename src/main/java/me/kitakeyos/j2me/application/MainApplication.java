@@ -34,6 +34,9 @@ import me.kitakeyos.j2me.infrastructure.emulator.cleanup.TransformedJarCleanupSt
 import me.kitakeyos.j2me.infrastructure.hook.HookJarLoader;
 import me.kitakeyos.j2me.infrastructure.hook.InMemoryHookRegistry;
 import me.kitakeyos.j2me.infrastructure.input.InputSynchronizerImpl;
+import me.kitakeyos.j2me.infrastructure.mcp.LauncherTools;
+import me.kitakeyos.j2me.infrastructure.mcp.McpServer;
+import me.kitakeyos.j2me.infrastructure.mcp.ScriptRunner;
 import me.kitakeyos.j2me.infrastructure.monitoring.SystemMonitorService;
 import me.kitakeyos.j2me.infrastructure.network.PlainSocketOpener;
 import me.kitakeyos.j2me.infrastructure.persistence.application.ApplicationRepositoryImpl;
@@ -136,6 +139,56 @@ public class MainApplication extends JFrame {
         bindEmulatorRuntime();
 
         initializeComponents();
+
+        if (applicationConfig.isMcpEnabled()) {
+            try {
+                applyMcpSettings();
+            } catch (Exception e) {
+                java.util.logging.Logger.getLogger(getClass().getName())
+                        .warning("MCP server failed to start: " + e.getMessage());
+            }
+        }
+    }
+
+    private McpServer mcpServer;
+
+    /**
+     * Start, restart or stop the MCP server to match the current config.
+     * The server resolves instances through {@link EmulatorRuntime}, so it survives {@link #rebuildUI()}.
+     *
+     * @return the endpoint URL when running, or null when disabled
+     */
+    public synchronized String applyMcpSettings() throws java.io.IOException {
+        if (mcpServer != null) {
+            mcpServer.stop();
+            mcpServer = null;
+        }
+        if (!applicationConfig.isMcpEnabled()) {
+            return null;
+        }
+        McpServer server = new McpServer(LauncherTools.create(new ScriptRunner()),
+                applicationConfig.getMcpToken(),
+                // Every tool call is surfaced in the Injection tab log so the user sees what the AI runs
+                line -> SwingUtilities.invokeLater(() -> {
+                    if (injectionPanel != null) {
+                        injectionPanel.appendExternalLog(line);
+                    }
+                }));
+        server.start(applicationConfig.getMcpPort());
+        mcpServer = server;
+        return getMcpUrl();
+    }
+
+    public String getMcpUrl() {
+        return "http://127.0.0.1:" + applicationConfig.getMcpPort() + McpServer.PATH;
+    }
+
+    public synchronized boolean isMcpRunning() {
+        return mcpServer != null && mcpServer.isRunning();
+    }
+
+    public boolean isScriptCompilerAvailable() {
+        return ScriptRunner.isCompilerAvailable();
     }
 
     /**

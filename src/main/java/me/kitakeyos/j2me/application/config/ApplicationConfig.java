@@ -147,6 +147,53 @@ public class ApplicationConfig {
         properties.setProperty(IDLE_SLEEP_SECONDS_KEY, String.valueOf(seconds));
     }
 
+    // ===== MCP server (off by default: run_script executes arbitrary code) =====
+
+    private static final String MCP_ENABLED_KEY = "mcp.enabled";
+    private static final String MCP_PORT_KEY = "mcp.port";
+    private static final String MCP_TOKEN_KEY = "mcp.token";
+    public static final int DEFAULT_MCP_PORT = 7790;
+
+    public boolean isMcpEnabled() {
+        return Boolean.parseBoolean(properties.getProperty(MCP_ENABLED_KEY, "false"));
+    }
+
+    public void setMcpEnabled(boolean enabled) {
+        properties.setProperty(MCP_ENABLED_KEY, String.valueOf(enabled));
+    }
+
+    public int getMcpPort() {
+        try {
+            return Integer.parseInt(properties.getProperty(MCP_PORT_KEY, String.valueOf(DEFAULT_MCP_PORT)));
+        } catch (NumberFormatException e) {
+            return DEFAULT_MCP_PORT;
+        }
+    }
+
+    public void setMcpPort(int port) {
+        properties.setProperty(MCP_PORT_KEY, String.valueOf(port));
+    }
+
+    /**
+     * Bearer token clients must send. Generated (and persisted) on first use.
+     */
+    public synchronized String getMcpToken() {
+        String token = properties.getProperty(MCP_TOKEN_KEY);
+        if (token == null || token.length() < 32) {
+            token = regenerateMcpToken();
+        }
+        return token;
+    }
+
+    public synchronized String regenerateMcpToken() {
+        byte[] bytes = new byte[24];
+        new java.security.SecureRandom().nextBytes(bytes);
+        String token = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        properties.setProperty(MCP_TOKEN_KEY, token);
+        saveConfiguration();
+        return token;
+    }
+
     /**
      * Get UI language
      */

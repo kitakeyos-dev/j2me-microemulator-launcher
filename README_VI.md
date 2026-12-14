@@ -39,6 +39,12 @@ J2ME MicroEmulator Launcher là ứng dụng desktop mạnh mẽ cho phép chạ
 - Hỗ trợ hot-reload cho phát triển nhanh
 - Xem [docs/INJECTION.md](docs/INJECTION.md) để biết thêm chi tiết
 
+### 🤖 Tích Hợp AI (MCP)
+- MCP server nhúng sẵn cho phép AI client (vd. Claude Code) khám phá và viết script cho game đang chạy
+- Biên dịch & chạy Java trong instance, chụp màn hình, gửi phím/chạm, bắt gói tin
+- Tắt mặc định, chỉ nghe trên localhost, yêu cầu token
+- Xem [docs/MCP.md](docs/MCP.md) để biết cách cài đặt và danh sách tool
+
 ### ⚡ Hiệu Năng
 - Caching bytecode để khởi động nhanh
 - Quản lý bộ nhớ thông minh với cleanup đầy đủ
